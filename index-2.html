@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>sveta* — личный кабинет</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #E8EBE4; --bg-soft: #F1F3EE; --card: #FFFFFF;
+    --green-dark: #1F3A12; --green-mid: #3A5A32;
+    --lilac: #C98FD3; --lime: #B6D98C;
+    --text: #1F3A12; --text-soft: #5A6B55; --border: #D4D9CF;
+    --shadow: 0 4px 20px rgba(31, 58, 18, 0.06);
+    --radius: 28px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Manrope', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+  
+  /* --- ЭКРАН ВХОДА --- */
+  #login-screen {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; align-items: center; justify-content: center; z-index: 1000;
+  }
+  .login-card {
+    background: var(--card); padding: 48px; border-radius: var(--radius);
+    box-shadow: var(--shadow); text-align: center; max-width: 420px; width: 90%;
+  }
+  .login-logo { font-family: 'Caveat', cursive; font-size: 56px; font-weight: 700; color: var(--green-dark); margin-bottom: 8px; }
+  .login-logo span { color: var(--lilac); }
+  .login-sub { font-family: 'Caveat', cursive; font-size: 22px; color: var(--text-soft); margin-bottom: 32px; }
+  .btn-github {
+    background: #24292e; color: white; border: none; padding: 14px 28px;
+    border-radius: 16px; font-family: 'Manrope', sans-serif; font-weight: 600; font-size: 16px;
+    cursor: pointer; display: flex; align-items: center; gap: 12px; margin: 0 auto;
+    transition: transform 0.2s;
+  }
+  .btn-github:hover { transform: translateY(-2px); }
+  .login-hint { font-size: 12px; color: var(--text-soft); margin-top: 20px; line-height: 1.5; }
+
+  /* --- SIDEBAR --- */
+  .sidebar { width: 260px; background: var(--card); border-right: 1px solid var(--border); padding: 28px 20px; position: fixed; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; z-index: 50; }
+  .logo { font-family: 'Caveat', cursive; font-size: 42px; font-weight: 700; color: var(--green-dark); margin-bottom: 8px; }
+  .logo span { color: var(--lilac); }
+  .sidebar-note { font-size: 11px; color: var(--text-soft); margin-bottom: 28px; line-height: 1.5; }
+  .menu-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--text-soft); margin: 18px 0 10px 12px; }
+  .menu-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 14px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text); transition: all 0.2s; margin-bottom: 2px; }
+  .menu-item:hover { background: var(--bg-soft); }
+  .menu-item.active { background: var(--green-dark); color: white; }
+  .menu-item .icon { font-size: 16px; }
+  .menu-item .badge { margin-left: auto; background: var(--lilac); color: white; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+  .sidebar-footer { margin-top: auto; padding: 14px; background: var(--bg-soft); border-radius: 16px; font-size: 11px; color: var(--text-soft); line-height: 1.5; }
+  .logout-btn { background: none; border: none; color: var(--text-soft); font-family: 'Manrope', sans-serif; font-size: 12px; cursor: pointer; margin-top: 10px; text-decoration: underline; }
+
+  /* --- MAIN --- */
+  .main { margin-left: 260px; flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+  .topbar { padding: 22px 36px 14px; display: flex; align-items: center; gap: 20px; }
+  .search { flex: 1; max-width: 520px; background: var(--card); border-radius: 14px; padding: 12px 18px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow); }
+  .search input { border: none; background: transparent; outline: none; font-family: 'Manrope', sans-serif; font-size: 14px; width: 100%; color: var(--text); }
+  .topbar-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .icon-btn { background: var(--card); border: none; width: 42px; height: 42px; border-radius: 12px; cursor: pointer; font-size: 16px; box-shadow: var(--shadow); transition: transform 0.2s; display: flex; align-items: center; justify-content: center; }
+  .icon-btn:hover { transform: translateY(-2px); }
+
+  .content { padding: 10px 36px 40px; flex: 1; }
+  .section { display: none; }
+  .section.active { display: block; animation: fadeUp 0.4s; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .greet-block { margin-bottom: 28px; }
+  .greet-sub { font-family: 'Caveat', cursive; font-size: 30px; color: var(--green-mid); font-style: italic; margin-bottom: -8px; }
+  .greet-title { font-family: 'Cormorant Garamond', serif; font-size: 56px; font-weight: 600; color: var(--green-dark); line-height: 1; letter-spacing: -1px; text-transform: uppercase; }
+  .greet-desc { font-family: 'Caveat', cursive; font-size: 20px; color: var(--text-soft); margin-top: 14px; line-height: 1.4; }
+  .greet-meta { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .pill { background: var(--card); padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow); cursor: pointer; border: 1px solid transparent; }
+  .pill:hover { border-color: var(--lilac); }
+  .pill.accent { background: var(--green-dark); color: white; }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 26px; margin-bottom: 20px; box-shadow: var(--shadow); }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .card-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--text-soft); text-transform: uppercase; }
+  .card-title { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 600; color: var(--green-dark); }
+  .card-subtitle { font-family: 'Caveat', cursive; font-size: 18px; color: var(--text-soft); font-style: italic; }
+
+  .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+  .scale-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--text-soft); margin-bottom: 12px; }
+  .scale-hint { font-family: 'Caveat', cursive; font-size: 15px; color: var(--text-soft); margin-top: 8px; }
+  .scale-btns { display: flex; gap: 10px; }
+  .scale-btn { width: 54px; height: 44px; border-radius: 22px; background: var(--bg-soft); border: 2px solid transparent; font-family: 'Manrope', sans-serif; font-weight: 700; font-size: 16px; color: var(--text); cursor: pointer; transition: all 0.2s; }
+  .scale-btn:hover { border-color: var(--lime); }
+  .scale-btn.active { background: var(--green-dark); color: white; }
+
+  .task-list { list-style: none; }
+  .task-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--bg-soft); border-radius: 16px; margin-bottom: 8px; transition: all 0.2s; }
+  .task-item:hover { background: #E8EBE4; }
+  .task-item.done { opacity: 0.5; }
+  .task-item.done span { text-decoration: line-through; }
+  .task-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s; }
+  .task-check.checked { background: var(--green-dark); border-color: var(--green-dark); color: white; font-size: 12px; }
+  .task-text { flex: 1; font-size: 14px; }
+  .task-del { background: none; border: none; color: var(--text-soft); cursor: pointer; font-size: 18px; padding: 0 4px; }
+
+  .habit-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .habit-day { aspect-ratio: 1; background: var(--bg-soft); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .habit-day.active { background: var(--lime); color: var(--green-dark); }
+  .habit-day.today { border: 2px solid var(--lilac); }
+
+  .btn { background: var(--green-dark); color: white; border: none; padding: 12px 22px; border-radius: 14px; font-family: 'Manrope', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+  .btn:hover { background: var(--green-mid); }
+  .btn-accent { background: var(--lilac); color: white; }
+  .btn-light { background: var(--lime); color: var(--green-dark); }
+  .btn-small { padding: 8px 14px; font-size: 13px; border-radius: 12px; }
+
+  input, textarea, select { width: 100%; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: 14px; font-family: 'Manrope', sans-serif; font-size: 14px; background: var(--card); color: var(--text); outline: none; transition: border 0.2s; }
+  input:focus, textarea:focus, select:focus { border-color: var(--lilac); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .dict-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--bg-soft); border-radius: 16px; margin-bottom: 8px; }
+  .dict-emoji { font-size: 28px; }
+  .dict-word { font-weight: 700; font-size: 15px; }
+  .dict-trans { font-size: 13px; color: var(--text-soft); }
+
+  .cycle-info { padding: 18px; background: var(--bg-soft); border-radius: 16px; margin-top: 14px; line-height: 1.6; }
+
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); transition: transform 0.3s; }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; }
+    .topbar, .content { padding-left: 20px; padding-right: 20px; }
+    .greet-title { font-size: 36px; }
+    .start-grid { grid-template-columns: 1fr; gap: 20px; }
+    .menu-toggle { display: block !important; }
+  }
+  .menu-toggle { display: none; }
+/* === ТАЙМЕР ФОКУСА === */
+.focus-card {
+  background: linear-gradient(135deg, #3A5A32 0%, #C98FD3 100%);
+  color: white;
+}
+.focus-card .card-label { color: rgba(255,255,255,0.7); }
+.focus-card .card-title { color: white; }
+.focus-card .card-subtitle { color: rgba(255,255,255,0.8); }
+.focus-card select {
+  background: rgba(255,255,255,0.2);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: white;
+  font-weight: 600;
+}
+.focus-card select option { color: var(--text); }
+
+.timer-circle-wrap {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin: 20px auto;
+}
+.timer-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.timer-bg {
+  fill: none;
+  stroke: rgba(255,255,255,0.15);
+  stroke-width: 8;
+}
+.timer-progress {
+  fill: none;
+  stroke: white;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+.timer-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.timer-time {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 1;
+}
+.timer-label {
+  font-family: 'Caveat', cursive;
+  font-size: 16px;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+
+.timer-controls {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 20px;
+}
+.timer-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.2);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+}
+.timer-btn:hover { background: rgba(255,255,255,0.3); transform: scale(1.05); }
+.timer-btn-stop { background: rgba(255,255,255,0.9); color: var(--green-dark); }
+.timer-btn-pause { background: white; color: var(--green-dark); }
+.timer-btn-add {
+  width: auto;
+  border-radius: 26px;
+  padding: 0 20px;
+  background: rgba(255,255,255,0.2);
+}
+
+.timer-music-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+.yt-link {
+  color: white;
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 1px dashed rgba(255,255,255,0.5);
+}
+
+/* Статистика по категориям */
+.cat-stat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.cat-stat-name { width: 140px; font-weight: 500; }
+.cat-stat-bar {
+  flex: 1;
+  height: 6px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.cat-stat-fill {
+  height: 100%;
+  background: white;
+  border-radius: 3px;
+  transition: width 0.5s;
+}
+.cat-stat-time { width: 60px; text-align: right; font-weight: 700; font-size: 12px; }
+.cat-stat-edit {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.7);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 4px;
+}
+
+/* Модальное окно */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(31, 58, 18, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+.modal-card {
+  background: var(--card);
+  padding: 28px;
+  border-radius: var(--radius);
+  max-width: 400px;
+  width: 90%;
+  box-shadow: var(--shadow-lg);
+}
+
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН ВХОДА -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">sveta<span>*</span></div>
+    <div class="login-sub">твой личный журнал</div>
+    <button class="btn-github" onclick="loginWithGitHub()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+      Войти через GitHub
+    </button>
+    <div class="login-hint">Данные сохраняются в твоём личном облаке sb.<br>Безопасно и приватно.</div>
+  </div>
+</div>
+
+<!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
+<div id="app" style="display: none; width: 100%; display: flex;">
+  <aside class="sidebar" id="sidebar">
+    <div class="logo">sveta<span>*</span></div>
+    <div class="sidebar-note">Твой личный журнал.<br>☁️ Синхронизация включена.</div>
+    <div class="menu-label">ОБЩЕЕ</div>
+    <div class="menu-item active" onclick="showSection('main', this)"><span class="icon">🏠</span> Главная</div>
+    <div class="menu-item" onclick="showSection('week', this)"><span class="icon">📅</span> Неделя и задачи <span class="badge" id="weekBadge">0</span></div>
+    <div class="menu-item" onclick="showSection('habits', this)"><span class="icon">✨</span> Привычки</div>
+    <div class="menu-label">ПРОЕКТЫ</div>
+    <div class="menu-item" onclick="showSection('lang', this)"><span class="icon">🇬🇧</span> Английский <span class="badge" id="langBadge">0</span></div>
+    <div class="menu-item" onclick="showSection('health', this)"><span class="icon">🌿</span> Здоровье</div>
+    <div class="menu-item" onclick="showSection('shelter', this)"><span class="icon">🐾</span> Волонтёрство</div>
+    <div class="menu-item" onclick="showSection('knit', this)"><span class="icon">🧶</span> Вязание</div>
+    <div class="sidebar-footer">
+      <strong>☁️ Supabase</strong><br>
+      Данные в облаке. Экспорт/импорт — справа вверху.
+      <br><button class="logout-btn" onclick="logout()">Выйти из аккаунта</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="icon-btn menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <div class="search"><span>🔍</span><input type="text" placeholder="Поиск: слова, идеи, задачи..."></div>
+      <div class="topbar-right">
+        <span id="cloudStatus" style="font-size:13px;color:var(--text-soft);margin-right:10px;">🔄</span>
+        <button class="icon-btn" onclick="exportData()" title="Экспорт">💾</button>
+        <label class="icon-btn" style="cursor:pointer;" title="Импорт">📂<input type="file" style="display:none;" onchange="importData(event)"></label>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- ГЛАВНАЯ -->
+      <section id="sec-main" class="section active">
+        <div class="greet-block">
+          <div class="greet-sub" id="greetSub">bonjour, ma belle</div>
+          <h1 class="greet-title" id="greetTitle">ДОБРЫЙ ВЕЧЕР, СВЕТЛАНА</h1>
+          <p class="greet-desc" id="greetDesc">Сегодня среда: в плане задачи и 20 минут английского.</p>
+          <div class="greet-meta">
+            <div class="pill accent">🌙 итог дня</div>
+            <div class="pill">📊 прошлый день</div>
+            <div class="pill" id="focusPill">⏱ 0 мин в фокусе</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">01 · Старт дня</div><div class="card-title">Как ты себя чувствуешь?</div></div><div class="card-subtitle">отметь, и карточка сохранится</div></div>
+          <div class="start-grid">
+            <div><div class="scale-label">Энергия</div><div class="scale-btns" id="energyBtns"></div><div class="scale-hint">без сил → полна сил</div></div>
+            <div><div class="scale-label">Настроение</div><div class="scale-btns" id="moodBtns"></div><div class="scale-hint">грустно → отлично</div></div>
+          </div>
+          <div style="margin-top: 22px;"><div class="scale-label">Главное дело дня</div><input type="text" id="mainTask" placeholder="одно самое важное..." oninput="updateState('mainTask', this.value)"></div>
+        </div>
+        <div class="card focus-card">
+          <div class="card-header">
+            <div>
+              <div class="card-label">02 · Таймер фокуса</div>
+              <div class="card-title">Глубокая работа</div>
+            </div>
+            <div class="card-subtitle" id="focusToday">сегодня: 0 мин</div>
+          </div>
+
+          <!-- Выбор раздела -->
+          <div style="margin-bottom: 20px;">
+            <select id="focusCategory" onchange="changeFocusCategory()" style="max-width: 260px;">
+            </select>
+          </div>
+
+          <!-- Круговой таймер -->
+          <div class="timer-circle-wrap">
+            <svg class="timer-svg" viewBox="0 0 200 200">
+              <circle class="timer-bg" cx="100" cy="100" r="90"/>
+              <circle class="timer-progress" id="timerProgress" cx="100" cy="100" r="90"
+                      stroke-dasharray="565.48" stroke-dashoffset="0"/>
+            </svg>
+            <div class="timer-content">
+              <div class="timer-time" id="timerTime">25:00</div>
+              <div class="timer-label" id="timerLabel">МИНУТ ИДЁТ</div>
+            </div>
+          </div>
+
+          <!-- Кнопки управления -->
+          <div class="timer-controls">
+            <button class="timer-btn timer-btn-stop" onclick="stopTimer()" title="Стоп">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </button>
+            <button class="timer-btn timer-btn-pause" id="pauseBtn" onclick="togglePause()" title="Пауза">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            </button>
+            <button class="timer-btn timer-btn-music" onclick="toggleMusic()" title="Музыка">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </button>
+            <button class="timer-btn timer-btn-add" onclick="openManualAdd()" title="+ Вручную">
+              + Вручную
+            </button>
+          </div>
+
+          <!-- YouTube lo-fi -->
+          <div class="timer-music-link">
+            <span id="musicStatus">🎵 Музыка выключена</span>
+            <a href="https://www.youtube.com/watch?v=jfKfPfyJRdk" target="_blank" class="yt-link">YouTube ↗</a>
+          </div>
+
+          <!-- Быстрый выбор времени -->
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; justify-content: center;">
+            <button class="btn btn-light btn-small" onclick="startTimer(25)">🍅 25 мин</button>
+            <button class="btn btn-accent btn-small" onclick="startTimer(45)">🎯 45 мин</button>
+            <button class="btn btn-small" onclick="startTimer(60)">⏳ 60 мин</button>
+          </div>
+
+          <!-- Статистика за неделю по категориям -->
+          <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+            <div class="card-label" style="margin-bottom: 12px;">ВРЕМЯ В ФОКУСЕ · ЭТА НЕДЕЛЯ</div>
+            <div class="card-title" style="font-size: 32px; margin-bottom: 14px;" id="focusWeekTotal">0 мин</div>
+            <div id="focusCategoriesStats"></div>
+          </div>
+        </div>
+
+<!-- Модальное окно "+ Вручную" -->
+<div id="manualModal" class="modal-overlay" onclick="closeManualAdd(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="card-label" style="margin-bottom: 10px;">Добавить время вручную</div>
+    <div class="card-title" style="margin-bottom: 16px;">Сколько минут ты работала?</div>
+    <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center;">
+      <button class="btn btn-small btn-light" onclick="addManualTime(5)">+5 мин</button>
+      <button class="btn btn-small btn-light" onclick="addManualTime(10)">+10 мин</button>
+      <button class="btn btn-small btn-light" onclick="addManualTime(15)">+15 мин</button>
+      <button class="btn btn-small btn-light" onclick="addManualTime(20)">+20 мин</button>
+      <button class="btn btn-small btn-light" onclick="addManualTime(30)">+30 мин</button>
+    </div>
+    <input type="number" id="manualMinutes" placeholder="или введи своё число..." min="1" max="480">
+    <div style="display: flex; gap: 10px; margin-top: 14px;">
+      <button class="btn" onclick="addCustomManualTime()" style="flex:1;">Добавить</button>
+      <button class="btn btn-small" onclick="closeManualAdd()" style="background: var(--border); color: var(--text);">Отмена</button>
+    </div>
+  </div>
+</div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">03 · План на сегодня</div><div class="card-title">Задачи по времени</div></div><div class="card-subtitle">отметь или перенеси</div></div>
+          <div style="display: grid; gap: 18px;">
+            <div><div class="scale-label">☀️ Утро</div><ul class="task-list" id="list-morning"></ul><input type="text" placeholder="+ добавить..." onkeypress="addTask(event, 'morning')"></div>
+            <div><div class="scale-label">🌤 День</div><ul class="task-list" id="list-day"></ul><input type="text" placeholder="+ добавить..." onkeypress="addTask(event, 'day')"></div>
+            <div><div class="scale-label">🌙 Вечер</div><ul class="task-list" id="list-evening"></ul><input type="text" placeholder="+ добавить..." onkeypress="addTask(event, 'evening')"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">04 · Привычки</div><div class="card-title">Сегодняшние микропривычки</div></div><div class="card-subtitle">немного, но каждый день</div></div>
+          <div id="habitsQuickList"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">05 · Итог дня</div><div class="card-title">Что получилось?</div></div><div class="card-subtitle">заполни вечером</div></div>
+          <div class="scale-label">Удалось сегодня</div><textarea id="daySuccess" oninput="updateState('daySuccess', this.value)"></textarea>
+          <div class="scale-label" style="margin-top: 14px;">Перенести на завтра</div><textarea id="dayMove" oninput="updateState('dayMove', this.value)"></textarea>
+        </div>
+      </section>
+
+      <!-- НЕДЕЛЯ -->
+      <section id="sec-week" class="section">
+        <div class="greet-block"><div class="greet-sub">plan for the week</div><h1 class="greet-title">НЕДЕЛЯ И ЗАДАЧИ</h1></div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Цели недели</div><div class="card-title" id="weekProgress">0 / 0</div></div><div class="card-subtitle">переноси невыполненное</div></div>
+          <ul class="task-list" id="weekGoals"></ul>
+          <input type="text" placeholder="+ добавить цель..." onkeypress="addWeekGoal(event)">
+        </div>
+      </section>
+
+      <!-- ПРИВЫЧКИ -->
+      <section id="sec-habits" class="section">
+        <div class="greet-block"><div class="greet-sub">daily rituals</div><h1 class="greet-title">ТРЕКЕР ПРИВЫЧЕК</h1></div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Месяц</div><div class="card-title" id="habitMonthTitle">Ноябрь</div></div><select id="habitSelect" onchange="renderHabitGrid()" style="max-width: 240px;"></select></div>
+          <div class="habit-grid" id="habitGrid"></div>
+        </div>
+      </section>
+
+      <!-- ЯЗЫК -->
+      <section id="sec-lang" class="section">
+        <div class="greet-block"><div class="greet-sub">learning english</div><h1 class="greet-title">АНГЛИЙСКИЙ ЯЗЫК</h1></div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Словарь</div><div class="card-title" id="langCount">0 слов</div></div><div class="card-subtitle">слово · перевод · эмодзи · 🔊</div></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 60px auto; gap: 10px; align-items: end;">
+            <input type="text" id="newWord" placeholder="слово"><input type="text" id="newTrans" placeholder="перевод"><input type="text" id="newEmoji" placeholder="🤖">
+            <button class="btn btn-small btn-accent" onclick="addWord()">+ добавить</button>
+          </div>
+          <div id="dictList" style="margin-top: 18px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Анализ текста</div><div class="card-title">Вставь любой текст</div></div><div class="card-subtitle">слова из словаря подсветятся</div></div>
+          <textarea id="textInput" oninput="analyzeText()" placeholder="Paste your English text here..."></textarea>
+          <div id="textResult" style="margin-top: 16px; line-height: 1.8; font-size: 16px;"></div>
+        </div>
+      </section>
+
+      <!-- ЗДОРОВЬЕ -->
+      <section id="sec-health" class="section">
+        <div class="greet-block"><div class="greet-sub">body & cycle</div><h1 class="greet-title">ЗДОРОВЬЕ</h1></div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Цикл</div><div class="card-title" id="cycleDayTitle">День 1</div></div><div class="card-subtitle">фаза · питание · тренировки</div></div>
+          <div class="scale-label">Первый день последних месячных</div><input type="date" id="cycleStart" onchange="updateCycle()">
+          <div class="cycle-info" id="cycleInfo">Укажи дату, чтобы начать отслеживание.</div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Вода</div><div class="card-title"><span id="waterCount">0</span> стаканов</div></div><div class="card-subtitle">цель: 8 стаканов</div></div>
+          <div style="display: flex; gap: 10px; align-items: center;"><button class="btn btn-small btn-accent" onclick="updateWater(-1)">−</button><button class="btn btn-small btn-light" onclick="updateWater(1)">+</button></div>
+        </div>
+      </section>
+
+      <!-- ВОЛОНТЁРСТВО -->
+      <section id="sec-shelter" class="section">
+        <div class="greet-block"><div class="greet-sub">helping paws</div><h1 class="greet-title">ВОЛОНТЁРСТВО В ПРИЮТЕ</h1></div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Всего часов</div><div class="card-title" id="shelterTotal">0 ч</div></div><div class="card-subtitle">каждая помощь важна</div></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"><input type="date" id="shelterDate"><input type="number" id="shelterHoursInput" placeholder="часы"></div>
+          <textarea id="shelterNotes" placeholder="Кому помогли, отчёт..." style="margin-top: 10px;"></textarea>
+          <button class="btn" onclick="addShelterLog()" style="margin-top: 10px;">+ добавить запись</button>
+          <div id="shelterList" style="margin-top: 18px;"></div>
+        </div>
+      </section>
+
+      <!-- ВЯЗАНИЕ -->
+      <section id="sec-knit" class="section">
+        <div class="greet-block"><div class="greet-sub">cozy corner</div><h1 class="greet-title">ВЯЗАНИЕ</h1></div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-label">Проекты</div><div class="card-title">Что вяжешь сейчас?</div></div></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"><input type="text" id="knitProject" placeholder="название проекта"><input type="text" id="knitStatus" placeholder="статус"></div>
+          <textarea id="knitNotes" placeholder="заметки: пряжа, спицы..." style="margin-top: 10px;"></textarea>
+          <button class="btn" onclick="addKnitProject()" style="margin-top: 10px;">+ добавить проект</button>
+          <div id="knitList" style="margin-top: 18px;"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  // === НАСТРОЙКИ SUPABASE ===
+  const SUPABASE_URL = 'https://vjkflhtxldvzkftihwbe.supabase.co'; // например, https://abc123.sb.co
+  const SUPABASE_KEY = 'sb_publishable_Cep_oOOpe8Rpio2-uiEwhQ_X1n8JsVO'; // например, sb_publishable_eyJ...
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // === ДАННЫЕ ПО УМОЛЧАНИЮ ===
+  const defaultState = {
+    user: { name: "Светлана" },
+    today: { energy: 3, mood: 4, mainTask: "Настроить GUI в PyQt6", daySuccess: "", dayMove: "" },
+    schedule: { morning: [{text:"Зарядка для глаз",done:false},{text:"Английский — 20 мин",done:false}], day: [{text:"Университет",done:false}], evening: [{text:"Чтение: право",done:false},{text:"Отчёт для приюта",done:false}] },
+    focus: {
+      todayMinutes: 0,
+      weeklyMinutes: 0,
+      lastDate: new Date().toDateString(),
+      currentCategory: 'Английский 20 мин',
+      categories: {
+        'Английский 20 мин': { today: 0, week: 0 },
+        'Python / PyQt6': { today: 0, week: 0 },
+        'Отчёт для приюта': { today: 0, week: 0 },
+        'Чтение (право)': { today: 0, week: 0 },
+        'Вязание': { today: 0, week: 0 },
+        'Другое': { today: 0, week: 0 }
+      }
+    },
+    habits: { list: ["Английский 20 мин", "Python / PyQt6", "Отчёт для приюта", "Чтение (право)", "Вода 2 литра"], history: {} },
+    language: { dictionary: [{word:"persistent",trans:"настойчивый",emoji:"🧗‍♀️"},{word:"mechatronics",trans:"мехатроника",emoji:"🤖"},{word:"compliance",trans:"соответствие нормам",emoji:"⚖️"}] },
+    health: { cycleStart: "", water: 0, lastWaterDate: "" },
+    shelter: { logs: [] }, knit: { projects: [] },
+    weekGoals: [{text:"Сдать лабораторную",done:false},{text:"Выучить 50 слов",done:false}]
+  };
+
+  let state = JSON.parse(JSON.stringify(defaultState)); // Глубокая копия
+  let currentUser = null;
+
+  // === АВТОРИЗАЦИЯ ===
+  //async function loginWithGitHub() {
+  //  const { error } = await sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin + window.location.pathname } });
+  //  if (error) alert('Ошибка входа: ' + error.message);
+  //}
+
+  async function loginWithGitHub() {
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const redirectUrl = isLocal 
+      ? 'http://localhost:3000/' 
+      : window.location.origin + window.location.pathname;
+    
+    const { error } = await sb.auth.signInWithOAuth({ 
+      provider: 'github', 
+      options: { redirectTo: redirectUrl } 
+    });
+    if (error) alert('Ошибка входа: ' + error.message);
+  }
+  async function logout() {
+    await sb.auth.signOut();
+    window.location.reload();
+  }
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if (session) {
+      currentUser = session.user;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      loadUserData();
+    } else {
+      document.getElementById('login-screen').style.display = 'flex';
+      document.getElementById('app').style.display = 'none';
+    }
+  });
+
+  // === ЗАГРУЗКА И СОХРАНЕНИЕ ДАННЫХ ===
+  async function loadUserData() {
+    showCloudStatus('⏳ загрузка...');
+    const { data, error } = await sb.from('user_data').select('*').eq('user_id', currentUser.id).single();
+    if (data && data.data) {
+      state = data.data;
+      console.log('✅ Данные загружены из облака');
+    } else {
+      await sb.from('user_data').insert({ user_id: currentUser.id, data: state });
+      console.log('🆕 Создана новая запись в облаке');
+    }
+
+    // === СБРОС ДНЕВНОГО ТАЙМЕРА (если новый день) ===
+    if (state.focus.lastDate !== new Date().toDateString()) {
+      // Если categories ещё нет (старые данные) — создаём
+      if (!state.focus.categories) {
+        state.focus.categories = {
+          'Английский 20 мин': { today: 0, week: 0 },
+          'Python / PyQt6': { today: 0, week: 0 },
+          'Отчёт для приюта': { today: 0, week: 0 },
+          'Чтение (право)': { today: 0, week: 0 },
+          'Вязание': { today: 0, week: 0 },
+          'Другое': { today: 0, week: 0 }
+        };
+      }
+      
+      // Переносим недельные значения (они уже в categories)
+      state.focus.lastDate = new Date().toDateString();
+      state.today = { energy: 3, mood: 4, mainTask: "", daySuccess: "", dayMove: "" };
+      state.schedule = { morning: [], day: [], evening: [] };
+      
+      // Обнуляем дневные счётчики категорий
+      Object.keys(state.focus.categories).forEach(k => {
+        state.focus.categories[k].today = 0;
+      });
+      state.focus.todayMinutes = 0;
+      
+      // Сохраняем обновлённое состояние в облако
+      await sb.from('user_data').update({ data: state, updated_at: new Date() }).eq('user_id', currentUser.id);
+      console.log('🌅 Новый день — дневные счётчики обнулены');
+    }
+
+    // === СБРОС ВОДЫ (если новый день) ===
+    if (state.health.lastWaterDate !== new Date().toDateString()) {
+      state.health.water = 0;
+      state.health.lastWaterDate = new Date().toDateString();
+    }
+
+    showCloudStatus('☁️ подключено');
+    renderAll();
+  }
+
+  let saveTimeout;
+  function saveState() {
+    localStorage.setItem('svetlana_dashboard_v2', JSON.stringify(state)); // Локальный бэкап
+    if (!currentUser) return;
+    clearTimeout(saveTimeout);
+    showCloudStatus('⏳ сохранение...');
+    saveTimeout = setTimeout(async () => {
+      const { data: existing } = await sb.from('user_data').select('id').eq('user_id', currentUser.id).single();
+      if (existing) {
+        await sb.from('user_data').update({ data: state, updated_at: new Date() }).eq('user_id', currentUser.id);
+      } else {
+        await sb.from('user_data').insert({ user_id: currentUser.id, data: state });
+      }
+      showCloudStatus('☁️ сохранено');
+    }, 2000);
+  }
+
+  function showCloudStatus(text) {
+    const el = document.getElementById('cloudStatus');
+    if (el) { el.innerText = text; setTimeout(() => { el.innerText = '☁️'; }, 2500); }
+  }
+
+  // === НАВИГАЦИЯ И РЕНДЕР (без изменений) ===
+  function showSection(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById('sec-' + id).classList.add('active');
+    document.querySelectorAll('.menu-item').forEach(b => b.classList.remove('active'));
+    if (btn && btn.classList) btn.classList.add('active');
+    if (window.innerWidth <= 900) document.getElementById('sidebar').classList.remove('open');
+  }
+
+  function renderGreeting() {
+    const hour = new Date().getHours();
+    let greet = "ДОБРОЙ НОЧИ", sub = "bonne nuit";
+    if (hour >= 5 && hour < 12) { greet = "ДОБРОЕ УТРО"; sub = "bonjour, ma belle"; }
+    else if (hour >= 12 && hour < 18) { greet = "ДОБРЫЙ ДЕНЬ"; sub = "bon après-midi"; }
+    else if (hour >= 18 && hour < 23) { greet = "ДОБРЫЙ ВЕЧЕР"; sub = "bonsoir, ma belle"; }
+    document.getElementById('greetSub').innerText = sub;
+    document.getElementById('greetTitle').innerText = `${greet}, ${state.user.name.toUpperCase()}`;
+    const tasksCount = state.schedule.morning.length + state.schedule.day.length + state.schedule.evening.length;
+    document.getElementById('greetDesc').innerText = `В плане ${tasksCount} задач, тренировки и 20 минут английского.`;
+    document.getElementById('focusPill').innerText = `⏱ ${state.focus.todayMinutes} мин в фокусе`;
+  }
+
+  function renderScales() {
+    ['energy', 'mood'].forEach(key => {
+      const container = document.getElementById(key + 'Btns');
+      container.innerHTML = '';
+      for (let i = 1; i <= 5; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'scale-btn' + (state.today[key] == i ? ' active' : '');
+        btn.innerText = i;
+        btn.onclick = () => { state.today[key] = i; saveState(); renderScales(); };
+        container.appendChild(btn);
+      }
+    });
+    document.getElementById('mainTask').value = state.today.mainTask || '';
+    document.getElementById('daySuccess').value = state.today.daySuccess || '';
+    document.getElementById('dayMove').value = state.today.dayMove || '';
+    document.getElementById('focusToday').innerText = `сегодня: ${formatMinutes(state.focus.todayMinutes)} · за неделю: ${formatMinutes(state.focus.weeklyMinutes)}`;
+    document.getElementById('focusWeekTotal').innerText = formatMinutes(state.focus.weeklyMinutes);
+    document.getElementById('focusWeek').innerText = `${state.focus.weeklyMinutes} мин`;
+  }
+  
+  function formatMinutes(m) {
+  if (m < 60) return `${m} мин`;
+  const h = Math.floor(m / 60);
+  const min = m % 60;
+  return min > 0 ? `${h} ч ${min} м` : `${h} ч`;
+  }
+  
+  function updateState(key, val) { state.today[key] = val; saveState(); }
+
+  function renderTasks() {
+    ['morning', 'day', 'evening'].forEach(part => {
+      const ul = document.getElementById('list-' + part);
+      ul.innerHTML = '';
+      state.schedule[part].forEach((task, i) => {
+        ul.innerHTML += `<li class="task-item ${task.done ? 'done' : ''}"><div class="task-check ${task.done ? 'checked' : ''}" onclick="toggleTask('${part}', ${i})">${task.done ? '✓' : ''}</div><span class="task-text">${task.text}</span><button class="task-del" onclick="deleteTask('${part}', ${i})">×</button></li>`;
+      });
+    });
+  }
+  function addTask(e, part) { if (e.key === 'Enter' && e.target.value.trim()) { state.schedule[part].push({ text: e.target.value.trim(), done: false }); e.target.value = ''; saveState(); renderTasks(); } }
+  function toggleTask(part, i) { state.schedule[part][i].done = !state.schedule[part][i].done; saveState(); renderTasks(); }
+  function deleteTask(part, i) { state.schedule[part].splice(i, 1); saveState(); renderTasks(); }
+
+  let timerInterval;
+  // === ТАЙМЕР ФОКУСА (НОВАЯ ВЕРСИЯ) ===
+  let timerInterval = null;
+  let timerRemaining = 0; // секунд
+  let timerTotal = 0;     // секунд (для прогресса)
+  let timerPaused = false;
+  let timerRunning = false;
+
+  function changeFocusCategory() {
+    const cat = document.getElementById('focusCategory').value;
+    state.focus.currentCategory = cat;
+    saveState();
+  }
+
+  function renderFocusCategorySelect() {
+    const select = document.getElementById('focusCategory');
+    if (!select) return;
+    select.innerHTML = state.habits.list
+      .map(h => `<option value="${h}" ${h === state.focus.currentCategory ? 'selected' : ''}>${h}</option>`)
+      .join('');
+  }
+
+  function startTimer(mins) {
+    stopTimer();
+    timerTotal = mins * 60;
+    timerRemaining = timerTotal;
+    timerRunning = true;
+    timerPaused = false;
+    updateTimerDisplay();
+    updatePauseButton();
+
+    timerInterval = setInterval(() => {
+      timerRemaining--;
+      updateTimerDisplay();
+      if (timerRemaining <= 0) {
+        completeTimer(mins);
+      }
+    }, 1000);
+  }
+
+  function togglePause() {
+    if (!timerRunning) return;
+    timerPaused = !timerPaused;
+    if (timerPaused) {
+      clearInterval(timerInterval);
+      document.getElementById('timerLabel').innerText = 'ПАУЗА';
+    } else {
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        updateTimerDisplay();
+        if (timerRemaining <= 0) completeTimer(Math.ceil(timerTotal / 60));
+      }, 1000);
+      document.getElementById('timerLabel').innerText = 'МИНУТ ИДЁТ';
+    }
+    updatePauseButton();
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerRunning = false;
+    timerPaused = false;
+    timerRemaining = 0;
+    timerTotal = 0;
+    updateTimerDisplay();
+    updatePauseButton();
+    document.getElementById('timerLabel').innerText = 'МИНУТ ИДЁТ';
+  }
+
+  function completeTimer(mins) {
+    stopTimer();
+    const cat = state.focus.currentCategory || 'Другое';
+    if (!state.focus.categories[cat]) state.focus.categories[cat] = { today: 0, week: 0 };
+    state.focus.categories[cat].today += mins;
+    state.focus.categories[cat].week += mins;
+    state.focus.todayMinutes += mins;
+    state.focus.weeklyMinutes += mins;
+    saveState();
+    renderAll();
+    alert(`✨ Отлично, Светлана! +${mins} минут в фокусе (${cat})`);
+  }
+
+  function updateTimerDisplay() {
+    const mins = Math.floor(timerRemaining / 60);
+    const secs = timerRemaining % 60;
+    const timeEl = document.getElementById('timerTime');
+    const progressEl = document.getElementById('timerProgress');
+    if (timeEl) timeEl.innerText = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+
+    // Круговой прогресс
+    const circumference = 2 * Math.PI * 90; // 565.48
+    if (progressEl && timerTotal > 0) {
+      const progress = timerRemaining / timerTotal;
+      progressEl.style.strokeDashoffset = circumference * (1 - progress);
+    } else if (progressEl) {
+      progressEl.style.strokeDashoffset = 0;
+    }
+  }
+
+  function updatePauseButton() {
+    const btn = document.getElementById('pauseBtn');
+    if (!btn) return;
+    if (timerPaused) {
+      btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
+      btn.title = 'Продолжить';
+    } else {
+      btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+      btn.title = 'Пауза';
+    }
+  }
+
+  // Музыка (просто переключаем статус — YouTube открывается в новой вкладке)
+  let musicOn = false;
+  function toggleMusic() {
+    musicOn = !musicOn;
+    document.getElementById('musicStatus').innerText = musicOn ? '🎵 Музыка включена' : '🎵 Музыка выключена';
+    if (musicOn) window.open('https://www.youtube.com/watch?v=jfKfPfyJRdk', '_blank');
+  }
+
+  // Модальное окно "+ Вручную"
+  function openManualAdd() {
+    document.getElementById('manualModal').classList.add('active');
+    document.getElementById('manualMinutes').value = '';
+  }
+  function closeManualAdd(e) {
+    if (!e || e.target.id === 'manualModal') {
+      document.getElementById('manualModal').classList.remove('active');
+    }
+  }
+  function addManualTime(mins) {
+    const cat = state.focus.currentCategory || 'Другое';
+    if (!state.focus.categories[cat]) state.focus.categories[cat] = { today: 0, week: 0 };
+    state.focus.categories[cat].today += mins;
+    state.focus.categories[cat].week += mins;
+    state.focus.todayMinutes += mins;
+    state.focus.weeklyMinutes += mins;
+    saveState();
+    closeManualAdd();
+    renderAll();
+  }
+  function addCustomManualTime() {
+    const mins = parseInt(document.getElementById('manualMinutes').value);
+    if (mins && mins > 0) addManualTime(mins);
+  }
+
+  // Рендер статистики по категориям
+  function renderFocusStats() {
+    const container = document.getElementById('focusCategoriesStats');
+    if (!container) return;
+
+    const total = state.focus.weeklyMinutes || 1; // чтобы не делить на 0
+    const cats = Object.entries(state.focus.categories || {})
+      .filter(([_, v]) => v.week > 0)
+      .sort((a, b) => b[1].week - a[1].week);
+
+    if (cats.length === 0) {
+      container.innerHTML = '<div style="opacity:0.7; font-size:13px;">На этой неделе пока нет записей. Запусти таймер!</div>';
+      return;
+    }
+
+    const colors = ['#B6D98C', '#C98FD3', '#E8D5B7', '#8FB8C9', '#D4A5A5', '#A5B4D4'];
+    container.innerHTML = cats.map(([name, val], i) => {
+      const pct = Math.round((val.week / total) * 100);
+      const mins = val.week;
+      const color = colors[i % colors.length];
+      return `
+        <div class="cat-stat-row">
+          <div class="cat-stat-name">${name}</div>
+          <div class="cat-stat-bar">
+            <div class="cat-stat-fill" style="width: ${pct}%; background: ${color};"></div>
+          </div>
+          <div class="cat-stat-time">${mins} мин</div>
+          <button class="cat-stat-edit" onclick="editCatTime('${name}')" title="Редактировать">✎</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function editCatTime(catName) {
+    const newVal = prompt(`Минут в "${catName}" за неделю:`, state.focus.categories[catName]?.week || 0);
+    if (newVal !== null && !isNaN(parseInt(newVal))) {
+      state.focus.categories[catName].week = parseInt(newVal);
+      // Пересчитаем total
+      state.focus.weeklyMinutes = Object.values(state.focus.categories).reduce((s, v) => s + v.week, 0);
+      saveState();
+      renderAll();
+    }
+  }
+
+  function renderQuickHabits() {
+    const container = document.getElementById('habitsQuickList');
+    const todayStr = new Date().toISOString().split('T')[0];
+    container.innerHTML = '';
+    state.habits.list.forEach(h => {
+      const isDone = state.habits.history[h] && state.habits.history[h][todayStr];
+      const streak = calcStreak(h);
+      container.innerHTML += `<div class="task-item"><div class="task-check ${isDone ? 'checked' : ''}" onclick="toggleHabitToday('${h}')">${isDone ? '✓' : ''}</div><span class="task-text">${h}</span><span style="font-family: 'Caveat', cursive; font-size: 18px; color: var(--lilac); font-weight: 700;">🔥 ${streak} дн.</span></div>`;
+    });
+  }
+  function toggleHabitToday(h) { const todayStr = new Date().toISOString().split('T')[0]; if (!state.habits.history[h]) state.habits.history[h] = {}; state.habits.history[h][todayStr] = !state.habits.history[h][todayStr]; saveState(); renderQuickHabits(); renderHabitGrid(); }
+  function calcStreak(h) { let streak = 0, d = new Date(); while (true) { const ds = d.toISOString().split('T')[0]; if (state.habits.history[h] && state.habits.history[h][ds]) { streak++; d.setDate(d.getDate() - 1); } else break; } return streak; }
+
+  function renderHabitGrid() {
+    const select = document.getElementById('habitSelect');
+    select.innerHTML = state.habits.list.map(h => `<option>${h}</option>`).join('');
+    const h = select.value; const grid = document.getElementById('habitGrid');
+    const today = new Date(); const year = today.getFullYear(), month = today.getMonth();
+    const days = new Date(year, month + 1, 0).getDate();
+    document.getElementById('habitMonthTitle').innerText = today.toLocaleDateString('ru-RU', { month: 'long' });
+    grid.innerHTML = '';
+    for (let i = 1; i <= days; i++) {
+      const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+      const done = state.habits.history[h] && state.habits.history[h][ds];
+      const isToday = i === today.getDate();
+      grid.innerHTML += `<div class="habit-day ${done ? 'active' : ''} ${isToday ? 'today' : ''}" onclick="toggleHabitDate('${h}', '${ds}')">${i}</div>`;
+    }
+  }
+  function toggleHabitDate(h, ds) { if (!state.habits.history[h]) state.habits.history[h] = {}; state.habits.history[h][ds] = !state.habits.history[h][ds]; saveState(); renderHabitGrid(); renderQuickHabits(); }
+
+  function renderWeek() {
+    const ul = document.getElementById('weekGoals'); ul.innerHTML = ''; let done = 0;
+    state.weekGoals.forEach((g, i) => { if (g.done) done++; ul.innerHTML += `<li class="task-item ${g.done ? 'done' : ''}"><div class="task-check ${g.done ? 'checked' : ''}" onclick="toggleWeekGoal(${i})">${g.done ? '✓' : ''}</div><span class="task-text">${g.text}</span><button class="task-del" onclick="deleteWeekGoal(${i})">×</button></li>`; });
+    document.getElementById('weekProgress').innerText = `${done} / ${state.weekGoals.length}`;
+    document.getElementById('weekBadge').innerText = state.weekGoals.filter(g => !g.done).length;
+  }
+  function addWeekGoal(e) { if (e.key === 'Enter' && e.target.value.trim()) { state.weekGoals.push({ text: e.target.value.trim(), done: false }); e.target.value = ''; saveState(); renderWeek(); } }
+  function toggleWeekGoal(i) { state.weekGoals[i].done = !state.weekGoals[i].done; saveState(); renderWeek(); }
+  function deleteWeekGoal(i) { state.weekGoals.splice(i, 1); saveState(); renderWeek(); }
+
+  function renderDict() {
+    const container = document.getElementById('dictList'); container.innerHTML = '';
+    state.language.dictionary.forEach((w, i) => {
+      container.innerHTML += `<div class="dict-item"><div class="dict-emoji">${w.emoji}</div><div style="flex:1;"><div class="dict-word">${w.word}</div><div class="dict-trans">${w.trans}</div></div><button class="btn btn-small btn-light" onclick="speak('${w.word}')">🔊</button><button class="task-del" onclick="deleteWord(${i})">×</button></div>`;
+    });
+    document.getElementById('langCount').innerText = `${state.language.dictionary.length} слов`;
+    document.getElementById('langBadge').innerText = state.language.dictionary.length;
+  }
+  function addWord() { const w = document.getElementById('newWord').value.trim(); const t = document.getElementById('newTrans').value.trim(); const e = document.getElementById('newEmoji').value.trim() || '📌'; if (w && t) { state.language.dictionary.push({ word: w, trans: t, emoji: e }); document.getElementById('newWord').value = ''; document.getElementById('newTrans').value = ''; document.getElementById('newEmoji').value = ''; saveState(); renderDict(); } }
+  function deleteWord(i) { state.language.dictionary.splice(i, 1); saveState(); renderDict(); }
+  function speak(text) { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; speechSynthesis.speak(u); }
+  function analyzeText() { let text = document.getElementById('textInput').value; state.language.dictionary.forEach(w => { const regex = new RegExp(`\\b${w.word}\\b`, 'gi'); text = text.replace(regex, `<span style="background: var(--lime); padding: 2px 8px; border-radius: 8px; font-weight: 600;">${w.emoji} $&</span>`); }); document.getElementById('textResult').innerHTML = text; }
+
+  function updateCycle() { state.health.cycleStart = document.getElementById('cycleStart').value; saveState(); renderCycle(); }
+  function renderCycle() {
+    if (!state.health.cycleStart) { document.getElementById('cycleInfo').innerText = "Укажи дату, чтобы начать отслеживание."; return; }
+    const start = new Date(state.health.cycleStart); const today = new Date(); const diff = Math.floor((today - start) / (1000 * 60 * 60 * 24)); const day = (diff % 28) + 1;
+    document.getElementById('cycleDayTitle').innerText = `День ${day}`;
+    let phase = "", tips = "", color = "";
+    if (day >= 1 && day <= 5) { phase = "🌸 Менструация"; color = "var(--lilac)"; tips = "Тёплая еда, железо. Лёгкая растяжка, без тяжёлых тренировок."; }
+    else if (day >= 6 && day <= 13) { phase = "🌱 Фолликулярная фаза"; color = "var(--lime)"; tips = "Энергия растёт! Белок и сложные углеводы. Отличное время для Python и права."; }
+    else if (day >= 14 && day <= 16) { phase = "✨ Овуляция"; color = "var(--green-dark)"; tips = "Пик энергии. Клетчатка. Идеально для волонтёрства."; }
+    else { phase = "🌙 Лютеиновая фаза"; color = "#8B5A2B"; tips = "Возможна усталость. Магний. Снижай интенсивность тренировок."; }
+    document.getElementById('cycleInfo').innerHTML = `<strong style="color:${color}; font-size: 18px;">${phase}</strong><br><br>${tips}`;
+  }
+  function updateWater(d) { state.health.water += d; if (state.health.water < 0) state.health.water = 0; saveState(); document.getElementById('waterCount').innerText = state.health.water; }
+
+  function renderShelter() {
+    const container = document.getElementById('shelterList'); container.innerHTML = ''; let total = 0;
+    state.shelter.logs.forEach((log, i) => { total += log.hours; container.innerHTML += `<div class="task-item" style="flex-direction: column; align-items: flex-start;"><div style="display: flex; width: 100%; justify-content: space-between;"><strong>${log.date} · ${log.hours} ч</strong><button class="task-del" onclick="deleteShelterLog(${i})">×</button></div><p style="margin-top: 6px; font-size: 14px; color: var(--text-soft);">${log.notes}</p></div>`; });
+    document.getElementById('shelterTotal').innerText = `${total} ч`;
+  }
+  function addShelterLog() { const date = document.getElementById('shelterDate').value; const hours = parseFloat(document.getElementById('shelterHoursInput').value); const notes = document.getElementById('shelterNotes').value.trim(); if (date && hours) { state.shelter.logs.unshift({ date, hours, notes }); document.getElementById('shelterHoursInput').value = ''; document.getElementById('shelterNotes').value = ''; saveState(); renderShelter(); } }
+  function deleteShelterLog(i) { state.shelter.logs.splice(i, 1); saveState(); renderShelter(); }
+
+  function renderKnit() {
+    const container = document.getElementById('knitList'); container.innerHTML = '';
+    state.knit.projects.forEach((p, i) => { container.innerHTML += `<div class="task-item" style="flex-direction: column; align-items: flex-start;"><div style="display: flex; width: 100%; justify-content: space-between;"><strong>${p.name}</strong><button class="task-del" onclick="deleteKnitProject(${i})">×</button></div><div style="font-size: 13px; color: var(--lilac); font-weight: 600; margin-top: 4px;">${p.status}</div><p style="margin-top: 6px; font-size: 14px; color: var(--text-soft);">${p.notes}</p></div>`; });
+  }
+  function addKnitProject() { const name = document.getElementById('knitProject').value.trim(); const status = document.getElementById('knitStatus').value.trim() || 'в процессе'; const notes = document.getElementById('knitNotes').value.trim(); if (name) { state.knit.projects.unshift({ name, status, notes }); document.getElementById('knitProject').value = ''; document.getElementById('knitStatus').value = ''; document.getElementById('knitNotes').value = ''; saveState(); renderKnit(); } }
+  function deleteKnitProject(i) { state.knit.projects.splice(i, 1); saveState(); renderKnit(); }
+
+  function exportData() { const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `svetlana_${new Date().toISOString().split('T')[0]}.json`; a.click(); }
+  function importData(e) { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = (ev) => { try { state = JSON.parse(ev.target.result); saveState(); renderAll(); alert("Данные загружены! 🌿"); } catch (err) { alert("Ошибка в файле"); } }; reader.readAsText(file); }
+
+  function renderAll() { renderFocusCategorySelect(); renderFocusStats(); renderGreeting(); renderScales(); renderTasks(); renderQuickHabits(); renderHabitGrid(); renderWeek(); renderDict(); renderCycle(); document.getElementById('waterCount').innerText = state.health.water; document.getElementById('cycleStart').value = state.health.cycleStart || ''; renderShelter(); renderKnit(); }
+
+  // Проверка сессии при загрузке
+  sb.auth.getSession().then(({ data: { session } }) => {
+    if (session) {
+      currentUser = session.user;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      loadUserData();
+    }
+  });
+</script>
+</body>
+</html>
