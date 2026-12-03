@@ -1,46 +1,79 @@
+// ============================================================
+//  timer.js — ТАЙМЕР ГЛУБОКОЙ РАБОТЫ (ФОКУСА)
+//  Отвечает за: обратный отсчёт, круговой прогресс, учёт времени
+//  по категориям (с точностью до секунды), статистику за неделю
+//  и ручное добавление времени.
+//  Связь с музыкой: таймер командует плеером —
+//  пауза таймера = пауза музыки, продолжить = музыка снова играет,
+//  стоп/завершение = музыка выключается совсем.
+// ============================================================
+
 import { state, saveState, defaultState, setCurrentUserId } from './state.js'
+import { musicStart, musicPause, musicResume, musicStop, musicSetTimerActive } from './music.js'
 
 // === СОСТОЯНИЕ ТАЙМЕРА ===
-let intervalId = null
-let totalSeconds = 0
-let remainingSeconds = 0
-let savedSeconds = 0
-let running = false
-let paused = false
+// Всё живёт в модуле (не в state), потому что это "мгновенные" данные
+// текущей сессии: они не сохраняются в облако, в облако уходит только
+// уже заработанное время (см. bankSeconds / bankElapsed).
+let intervalId = null      // id setInterval, чтобы уметь остановить отсчёт
+let totalSeconds = 0       // длительность текущей сессии в секундах (25 мин = 1500)
+let remainingSeconds = 0   // сколько секунд осталось до конца сессии
+let savedSeconds = 0       // сколько секунд этой сессии УЖЕ записано в статистику
+let running = false        // таймер запущен (идёт или на паузе)
+let paused = false         // таймер именно на паузе
 
 // === ПРИВОДИМ ДАННЫЕ К СЕКУНДАМ (защита от старого формата) ===
+// Раньше время хранилось в минутах (todayMinutes / weeklyMinutes).
+// Теперь всё в секундах. Эта функция вызывается перед любым чтением
+// и записью статистики и гарантирует, что поля существуют и в секундах.
 function ensureSeconds() {
   const f = state.focus
+
+  // Если категорий нет вообще (совсем старые данные) — берём набор по умолчанию
   if (!f.categories) f.categories = JSON.parse(JSON.stringify(defaultState.focus.categories))
+
+  // Миграция "минуты -> секунды" выполняется один раз:
+  // поле todaySeconds отсутствует => данные ещё в старом формате
   if (f.todaySeconds === undefined) {
     f.todaySeconds = (f.todayMinutes || 0) * 60
     f.weeklySeconds = (f.weeklyMinutes || 0) * 60
     delete f.todayMinutes
     delete f.weeklyMinutes
+
+    // Категории тоже переводим: { today, week } были в минутах
     Object.values(f.categories).forEach(c => {
       c.today = (c.today || 0) * 60
       c.week = (c.week || 0) * 60
     })
   }
+
+  // Выбранная категория должна существовать
   if (!f.currentCategory) f.currentCategory = Object.keys(f.categories)[0]
 }
 
 // === ФОРМАТИРОВАНИЕ СО СКЛОНЕНИЯМИ ===
+// Русские правила: 1 минута / 2 минуты / 5 минут,
+// но 11–14 всегда "минут" (одиннадцать минут, а не одиннадцать минуты).
 function pluralize(n, one, few, many) {
   const m100 = n % 100
   const m10 = n % 10
-  if (m100 >= 11 && m100 <= 14) return many
-  if (m10 === 1) return one
-  if (m10 >= 2 && m10 <= 4) return few
-  return many
+  if (m100 >= 11 && m100 <= 14) return many   // 11..14 — особое правило
+  if (m10 === 1) return one                   // 1, 21, 31...
+  if (m10 >= 2 && m10 <= 4) return few        // 2..4, 22..24...
+  return many                                 // остальное
 }
 
+// Превращает секунды в человеческую строку: "5 минут 20 секунд".
+// Экспортируется — используется и в main.js/статистике.
 export function formatTime(totalSeconds) {
-  const t = Math.max(0, Math.round(Number(totalSeconds) || 0))
+  const t = Math.max(0, Math.round(Number(totalSeconds) || 0))  // защита от undefined/NaN
   if (t === 0) return '0 секунд'
-  const h = Math.floor(t / 3600)
-  const m = Math.floor((t % 3600) / 60)
-  const s = t % 60
+
+  const h = Math.floor(t / 3600)          // целые часы
+  const m = Math.floor((t % 3600) / 60)   // целые минуты остатка
+  const s = t % 60                        // секунды остатка
+
+  // Собираем только непустые части, чтобы не было "0 часов 5 минут"
   const parts = []
   if (h > 0) parts.push(`${h} ${pluralize(h, 'час', 'часа', 'часов')}`)
   if (m > 0) parts.push(`${m} ${pluralize(m, 'минута', 'минуты', 'минут')}`)
@@ -48,24 +81,31 @@ export function formatTime(totalSeconds) {
   return parts.join(' ')
 }
 
-// === ДОБАВЛЯЕМ ВРЕМЯ В STATE ===
+// === НАКОПЛЕНИЕ ВРЕМЕНИ В STATE ===
+// Прибавляет delta секунд в выбранную категорию и в общие счётчики,
+// сохраняет в облако и сразу обновляет цифры на экране.
 function bankSeconds(delta) {
   if (delta <= 0) return
   ensureSeconds()
+
   const cat = state.focus.currentCategory || 'Другое'
   if (!state.focus.categories[cat]) state.focus.categories[cat] = { today: 0, week: 0 }
-  state.focus.categories[cat].today += delta
-  state.focus.categories[cat].week += delta
-  state.focus.todaySeconds += delta
-  state.focus.weeklySeconds += delta
-  saveState()
-  updateStatsUI()
+
+  state.focus.categories[cat].today += delta   // сегодня по категории
+  state.focus.categories[cat].week += delta    // неделя по категории
+  state.focus.todaySeconds += delta            // сегодня всего
+  state.focus.weeklySeconds += delta           // неделя всего
+
+  saveState()        // отложенная запись в Supabase (debounce внутри state.js)
+  updateStatsUI()    // мгновенное обновление интерфейса
 }
 
-// Фиксируем прошедшее время без двойного учёта
+// Фиксирует прошедшее время сессии БЕЗ двойного учёта.
+// Пример: работала 8 сек -> пауза (записали 8), продолжила до 21 сек ->
+// пауза again: elapsed = 21, saved = 8, значит записываем только 21 - 8 = 13.
 function bankElapsed() {
-  const elapsed = totalSeconds - remainingSeconds
-  const delta = elapsed - savedSeconds
+  const elapsed = totalSeconds - remainingSeconds   // сколько всего прошло
+  const delta = elapsed - savedSeconds              // сколько ещё НЕ записано
   if (delta > 0) {
     bankSeconds(delta)
     savedSeconds = elapsed
@@ -73,19 +113,20 @@ function bankElapsed() {
   }
 }
 
-// === СТАТИСТИКА ===
+// === СТАТИСТИКА ЗА НЕДЕЛЮ ===
+// Рисует цветные полоски по категориям: название, доля, точное время.
 function renderCategories() {
   ensureSeconds()
-  const total = state.focus.weeklySeconds || 1
+  const total = state.focus.weeklySeconds || 1   // || 1 — защита от деления на ноль
   const cats = Object.entries(state.focus.categories)
-    .filter(([, v]) => v.week > 0)
-    .sort((a, b) => b[1].week - a[1].week)
-  if (cats.length === 0) {
-    return '<div style="opacity:.7;font-size:13px;">На этой неделе пока нет записей. Запусти таймер!</div>'
-  }
+    .filter(([, v]) => v.week > 0)               // пустые категории не показываем
+    .sort((a, b) => b[1].week - a[1].week)       // самые "работающие" сверху
+
+  if (!cats.length) return '<div style="opacity:.7;font-size:13px;">На этой неделе пока нет записей. Запусти таймер!</div>'
+
   const colors = ['#B6D98C', '#C98FD3', '#E8D5B7', '#8FB8C9', '#D4A5A5', '#A5B4D4']
   return cats.map(([name, val], i) => {
-    const pct = Math.round((val.week / total) * 100)
+    const pct = Math.round((val.week / total) * 100)   // доля категории в неделе
     return `
       <div class="cat-stat-row">
         <div class="cat-stat-name">${name}</div>
@@ -95,6 +136,9 @@ function renderCategories() {
   }).join('')
 }
 
+// Обновляет ТОЛЬКО цифры статистики, не пересобирая карточку целиком.
+// Важно: если пересобрать всю карточку во время работы таймера,
+// круг и цифры отсчёта сбросятся к начальным значениям.
 function updateStatsUI() {
   ensureSeconds()
   const today = document.getElementById('focusToday')
@@ -106,21 +150,27 @@ function updateStatsUI() {
 }
 
 // === ОТОБРАЖЕНИЕ ТАЙМЕРА ===
+// Цифры mm:ss + белое кольцо прогресса (SVG stroke-dashoffset).
 function updateDisplay() {
+  // Если сессии нет (total = 0) — показываем стандартные 25:00
   const secs = totalSeconds > 0 ? remainingSeconds : 1500
-  const m = Math.floor(secs / 60)
-  const s = secs % 60
+  const m = Math.floor(secs / 60), s = secs % 60
   const timeEl = document.getElementById('timerTime')
   const ring = document.getElementById('timerProgress')
   if (timeEl) timeEl.innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+
   if (ring) {
+    // Длина окружности при r=90: 2 * PI * 90 ≈ 565.48 (совпадает со stroke-dasharray в HTML)
     const c = 2 * Math.PI * 90
+    // Чем меньше осталось, тем больше offset — кольцо "съедается" по часовой
     ring.style.strokeDashoffset = totalSeconds > 0 ? c * (1 - remainingSeconds / totalSeconds) : 0
   }
+
   const label = document.getElementById('timerLabel')
   if (label) label.innerText = paused ? 'ПАУЗА' : 'МИНУТ ИДЁТ'
 }
 
+// Меняет иконку центральной кнопки: пауза (две полоски) / play (треугольник)
 function updatePauseButton() {
   const btn = document.getElementById('pauseBtn')
   if (!btn) return
@@ -130,39 +180,54 @@ function updatePauseButton() {
   btn.title = paused ? 'Продолжить' : 'Пауза'
 }
 
-// === УПРАВЛЕНИЕ ===
+// === УПРАВЛЕНИЕ ТАЙМЕРОМ ===
+
+// Запуск новой сессии на mins минут (кнопки 25 / 45 / 60).
 export function startTimer(mins) {
-  bankElapsed()
-  clearInterval(intervalId)
+  bankElapsed()              // если шла другая сессия — сначала фиксируем её время
+  clearInterval(intervalId)  // на всякий случай гасим старый отсчёт
+
   totalSeconds = mins * 60
   remainingSeconds = totalSeconds
-  savedSeconds = 0
+  savedSeconds = 0           // новая сессия — ещё ничего не записано
   running = true
   paused = false
+
   updateDisplay()
   updatePauseButton()
-  intervalId = setInterval(tick, 1000)
+  intervalId = setInterval(tick, 1000)   // тик раз в секунду
+
+  musicSetTimerActive(true)  // сообщаем плееру: идёт фокус-сессия
+  musicStart()               // и запускаем музыку, если плейлист не пуст
 }
 
+// Один тик отсчёта (вызывается setInterval'ом)
 function tick() {
   remainingSeconds--
   updateDisplay()
-  if (remainingSeconds <= 0) completeTimer()
+  if (remainingSeconds <= 0) completeTimer()   // время вышло — завершаем
 }
 
+// Пауза / продолжить.
 export function togglePause() {
-  if (!running) return
+  if (!running) return       // нечего pauses-ить, если таймер не запущен
   paused = !paused
+
   if (paused) {
-    clearInterval(intervalId)
-    bankElapsed()
+    clearInterval(intervalId)  // останавливаем отсчёт
+    bankElapsed()              // фиксируем заработанные секунды
+    musicPause()               // музыка затихает вместе с таймером
   } else {
-    intervalId = setInterval(tick, 1000)
+    intervalId = setInterval(tick, 1000)  // продолжаем с того же места
+    musicResume()                         // музыка возвращается
   }
+
   updateDisplay()
   updatePauseButton()
 }
 
+// Полная остановка: фиксируем время, сбрасываем круг к 25:00,
+// музыка выключается совсем (требование продукта).
 export function stopTimer() {
   bankElapsed()
   clearInterval(intervalId)
@@ -172,61 +237,81 @@ export function stopTimer() {
   totalSeconds = 0
   remainingSeconds = 0
   savedSeconds = 0
+
   updateDisplay()
   updatePauseButton()
   updateStatsUI()
+
+  musicSetTimerActive(false)
+  musicStop()
 }
 
+// Естественное завершение сессии (отсчёт дошёл до нуля).
 function completeTimer() {
-  bankElapsed()
+  bankElapsed()              // записываем остаток, если что-то не было записано
   clearInterval(intervalId)
   intervalId = null
-  const done = totalSeconds
+  const done = totalSeconds  // запоминаем длительность для поздравления
+
   running = false
   paused = false
   totalSeconds = 0
   remainingSeconds = 0
   savedSeconds = 0
+
   updateDisplay()
   updatePauseButton()
   updateStatsUI()
+
+  musicSetTimerActive(false)
+  musicStop()                // сессия закончилась — музыка выключается
+
   alert(`✨ Отлично! +${formatTime(done)} в фокусе (${state.focus.currentCategory})`)
 }
 
-// === ВРУЧНУЮ ===
+// === РУЧНОЕ ДОБАВЛЕНИЕ ВРЕМЕНИ ===
+// Для случаев "работала без таймера" — модалка с кнопками +5/+10/... и своим числом.
+
 export function openManualModal() {
   const m = document.getElementById('manualModal')
   if (m) m.classList.add('active')
 }
+
+// Закрывает модалку: по клику на подложку (e.target === overlay) или по кнопке "Отмена" (без e)
 export function closeManualModal(e) {
   if (!e || e.target.id === 'manualModal') {
     const m = document.getElementById('manualModal')
     if (m) m.classList.remove('active')
   }
 }
+
+// Кнопки +5/+10/+15/+20/+30: минуты переводим в секунды и сразу в статистику
 export function addManualTime(mins) {
   bankSeconds(mins * 60)
   closeManualModal()
 }
+
+// Поле "или введи своё число": читаем, проверяем, добавляем
 export function addCustomManualTime() {
   const input = document.getElementById('manualMinutes')
   const mins = parseInt(input.value, 10)
-  if (mins > 0) {
-    addManualTime(mins)
-    input.value = ''
-  }
+  if (mins > 0) { addManualTime(mins); input.value = '' }
 }
 
-// === РЕНДЕР КАРТОЧКИ ===
+// === РЕНДЕР КАРТОЧКИ ФОКУСА ===
+// Собирает HTML карточки таймера + модалку и навешивает обработчики.
+// Вызывается из main.js после загрузки данных.
 export function renderTimer() {
   ensureSeconds()
   const container = document.getElementById('timer-container')
   if (!container) return
+
   const categories = Object.keys(state.focus.categories)
   const current = state.focus.currentCategory
 
   container.innerHTML = `
     <div class="focus-card">
+      <!-- Шапка карточки: название + сколько сегодня в фокусе -->
       <div class="card-header">
         <div>
           <div class="card-label">02 · Таймер фокуса</div>
@@ -235,12 +320,14 @@ export function renderTimer() {
         <div class="card-subtitle" id="focusToday"></div>
       </div>
 
+      <!-- Выбор категории: куда записывать заработанное время -->
       <div style="margin-bottom:20px;">
         <select id="focusCategory" class="focus-select">
           ${categories.map(c => `<option value="${c}" ${c === current ? 'selected' : ''}>${c}</option>`).join('')}
         </select>
       </div>
 
+      <!-- Круговой таймер: фон-кольцо + кольцо прогресса + цифры поверх -->
       <div class="timer-circle-wrap">
         <svg class="timer-svg" viewBox="0 0 200 200">
           <circle class="timer-bg" cx="100" cy="100" r="90"/>
@@ -252,6 +339,7 @@ export function renderTimer() {
         </div>
       </div>
 
+      <!-- Транспорт: стоп / пауза-продолжить / вручную -->
       <div class="timer-controls">
         <button class="timer-btn timer-btn-stop" id="btnStop" title="Стоп">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
@@ -260,17 +348,14 @@ export function renderTimer() {
         <button class="timer-btn timer-btn-add" id="btnManual">+ Вручную</button>
       </div>
 
-      <div class="timer-music-link">
-        <span id="musicStatus">🎵 Музыка выключена</span>
-        <a href="https://www.youtube.com/watch?v=jfKfPfyJRdk" target="_blank" class="yt-link">YouTube ↗</a>
-      </div>
-
+      <!-- Быстрый запуск сессии: data-start читается обработчиком ниже -->
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;justify-content:center;">
         <button class="btn btn-light btn-small" data-start="25">🍅 25 мин</button>
         <button class="btn btn-accent btn-small" data-start="45">🎯 45 мин</button>
         <button class="btn btn-small" data-start="60">⏳ 60 мин</button>
       </div>
 
+      <!-- Статистика недели: общая цифра + полоски по категориям -->
       <div style="margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.2);">
         <div class="card-label" style="margin-bottom:12px;">ВРЕМЯ В ФОКУСЕ · ЭТА НЕДЕЛЯ</div>
         <div class="card-title" style="font-size:32px;margin-bottom:14px;" id="focusWeekTotal"></div>
@@ -278,6 +363,7 @@ export function renderTimer() {
       </div>
     </div>
 
+    <!-- Модалка ручного добавления времени (скрыта, пока нет .active) -->
     <div id="manualModal" class="modal-overlay">
       <div class="modal-card">
         <div class="card-label" style="margin-bottom:10px;color:#5A6B55;">Добавить время вручную</div>
@@ -295,30 +381,40 @@ export function renderTimer() {
           <button class="btn btn-small" id="btnCancel" style="background:#D4D9CF;color:#1F3A12;">Отмена</button>
         </div>
       </div>
-    </div>
-  `
+    </div>`
 
+  // --- Обработчики (addEventListener вместо onclick в HTML: чище и без window-глобалов) ---
+
+  // Смена категории — сразу сохраняем выбор в облако
   document.getElementById('focusCategory').addEventListener('change', e => {
     state.focus.currentCategory = e.target.value
     saveState()
   })
+
   document.getElementById('btnStop').addEventListener('click', stopTimer)
   document.getElementById('pauseBtn').addEventListener('click', togglePause)
   document.getElementById('btnManual').addEventListener('click', openManualModal)
   document.getElementById('btnCancel').addEventListener('click', () => closeManualModal())
   document.getElementById('btnCustomAdd').addEventListener('click', addCustomManualTime)
-  document.getElementById('manualModal').addEventListener('click', closeManualModal)
+  document.getElementById('manualModal').addEventListener('click', closeManualModal)  // клик по подложке закрывает
+
+  // Кнопки быстрого запуска: минуты берём из data-атрибута
   container.querySelectorAll('[data-start]').forEach(b =>
     b.addEventListener('click', () => startTimer(parseInt(b.dataset.start, 10))))
+
+  // Кнопки модалки +5/+10/...: минуты берём из data-атрибута
   container.querySelectorAll('[data-add]').forEach(b =>
     b.addEventListener('click', () => addManualTime(parseInt(b.dataset.add, 10))))
 
+  // Первичная отрисовка цифр, кольца и иконки паузы
   updateStatsUI()
   updateDisplay()
   updatePauseButton()
 }
 
-// Совместимость со старым импортом в main.js
+// === СОВМЕСТИМОСТЬ СО СТАРЫМ ИМПОРТОМ В main.js ===
+// Раньше main.js передавал пользователя сюда; теперь userId живёт в state.js.
+// Оставляем функцию-мост, чтобы старые импорты не ломались.
 export function setCurrentUser(user) {
   if (user) setCurrentUserId(user.id)
 }
