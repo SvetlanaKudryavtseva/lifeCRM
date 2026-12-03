@@ -2,6 +2,7 @@ import { loginWithGitHub, logout, onAuthChange, getSession } from './supabase.js
 import { loadUserData, state, setCurrentUserId } from './state.js'
 import { renderTimer } from './timer.js'
 import { renderMusic } from './music.js'
+import { renderHabits } from './habits.js'
 import './style.css'
 
 let loadedUserId = null
@@ -53,12 +54,14 @@ function showDashboard() {
         </div>
         <div id="timer-container"></div>
         <div id="music-container"></div>
+        <div id="habits-container"></div>
       </main>
     </div>`
   document.getElementById('logoutBtn').addEventListener('click', logout)
   renderGreeting()
   renderTimer()
   renderMusic()
+  renderHabits()
 }
 
 async function handleAuth(session) {
