@@ -88,6 +88,18 @@ export const defaultState = {
       'Другое': { today: 0, week: 0 }
     }
   },
+    // === ПЛАН НА СЕГОДНЯ ===
+  schedule: {
+    mode: 'time',  // 'list' | 'time'
+    tasks: []      // { id, time, title, done }
+  },
+  // === SEONIK: ТРЕКЕР ЧАСОВ ===
+  seonik: {
+    eveningTarget: 60,      // минут вечером (по умолчанию 1 час)
+    dayTarget: 60,          // опционально днём (0 = не нужно)
+    daySplit: 30,           // разбивка днём: 30 или 60 минут
+    history: {}             // { '2024-12-04': { evening: 45, day: 30 } }
+  },
   habits: buildSeedHabits(),
   language: { dictionary: [{ word: 'persistent', trans: 'настойчивый', emoji: '🧗‍♀️' }, { word: 'mechatronics', trans: 'мехатроника', emoji: '🤖' }] },
   health: { cycleStart: '', water: 0, lastWaterDate: '' },

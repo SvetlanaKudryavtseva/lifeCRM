@@ -3,6 +3,8 @@ import { loadUserData, state, setCurrentUserId } from './state.js'
 import { renderTimer } from './timer.js'
 import { renderMusic } from './music.js'
 import { renderHabits } from './habits.js'
+import { renderSchedule } from './schedule.js'
+import { renderSeonik } from './seonik.js'
 import './style.css'
 
 let loadedUserId = null
@@ -55,6 +57,8 @@ function showDashboard() {
         <div id="timer-container"></div>
         <div id="music-container"></div>
         <div id="habits-container"></div>
+        <div id="schedule-container"></div>
+        <div id="seonik-container"></div>
       </main>
     </div>`
   document.getElementById('logoutBtn').addEventListener('click', logout)
@@ -62,6 +66,8 @@ function showDashboard() {
   renderTimer()
   renderMusic()
   renderHabits()
+  renderSchedule()
+  renderSeonik()
 }
 
 async function handleAuth(session) {
