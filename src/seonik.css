@@ -93,3 +93,20 @@
   .sn-grid { grid-template-columns: 1fr; }
   .sn-week-grid { gap: 4px; }
 }
+/* === СВЯЗЬ С ТАЙМЕРОМ ФОКУСА === */
+.sn-timer-btn {
+  border: none; cursor: pointer;
+  background: linear-gradient(140deg, #C98FD3, #a87fb5);
+  color: #fff; font-family: 'Manrope', sans-serif; font-weight: 700; font-size: 13px;
+  padding: 10px 16px; border-radius: 12px; width: 100%;
+  box-shadow: 0 6px 16px rgba(201, 143, 211, .4); transition: all .16s;
+}
+.sn-timer-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(201, 143, 211, .55); }
+.sn-timer-btn:active { transform: scale(.97); }
+
+.sn-hint {
+  font-size: 12px; color: #5A6B55; line-height: 1.6;
+  background: rgba(201, 143, 211, .1);
+  border: 1px dashed rgba(201, 143, 211, .4);
+  border-radius: 12px; padding: 10px 14px; margin-bottom: 18px;
+}

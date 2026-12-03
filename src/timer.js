@@ -8,7 +8,7 @@
 //  стоп/завершение = музыка выключается совсем.
 // ============================================================
 
-import { state, saveState, defaultState, setCurrentUserId } from './state.js'
+import { state, saveState, defaultState, setCurrentUserId, dateKey } from './state.js'
 import { musicStart, musicPause, musicResume, musicStop, musicSetTimerActive } from './music.js'
 
 // === СОСТОЯНИЕ ТАЙМЕРА ===
@@ -95,6 +95,19 @@ function bankSeconds(delta) {
   state.focus.categories[cat].week += delta    // неделя по категории
   state.focus.todaySeconds += delta            // сегодня всего
   state.focus.weeklySeconds += delta           // неделя всего
+
+    // === СВЯЗЬ С SEONIK ===
+  // Если время заработано в категории «Seonik», оно автоматически
+  // засчитывается в трекер Seonik: после 17:00 — в вечерний час, иначе — в дневной.
+  if (cat === 'Seonik') {
+    if (!state.seonik) state.seonik = { eveningTarget: 60, dayTarget: 60, daySplit: 30, history: {} }
+    if (!state.seonik.history) state.seonik.history = {}
+    const key = dateKey(new Date())
+    if (!state.seonik.history[key]) state.seonik.history[key] = { evening: 0, day: 0 }
+    const slot = new Date().getHours() >= 17 ? 'evening' : 'day'
+    state.seonik.history[key][slot] += Math.round(delta / 60)   // в трекере храним минуты
+    console.log(`👦 Seonik: +${Math.round(delta / 60)} мин (${slot})`)
+  }
 
   saveState()        // отложенная запись в Supabase (debounce внутри state.js)
   updateStatsUI()    // мгновенное обновление интерфейса
@@ -417,4 +430,14 @@ export function renderTimer() {
 // Оставляем функцию-мост, чтобы старые импорты не ломались.
 export function setCurrentUser(user) {
   if (user) setCurrentUserId(user.id)
+}
+// === ЗАПУСК ТАЙМЕРА С ВЫБРАННОЙ КАТЕГОРИЕЙ ===
+// Вызывается из seonik.js: ставим категорию и стартуем сессию.
+export function startTimerAs(category, mins) {
+  ensureSeconds()
+  if (!state.focus.categories[category]) state.focus.categories[category] = { today: 0, week: 0 }
+  state.focus.currentCategory = category
+  const sel = document.getElementById('focusCategory')
+  if (sel) sel.value = category
+  startTimer(mins)
 }

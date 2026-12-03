@@ -5,6 +5,7 @@
 // ============================================================
 
 import { state, saveState, dateKey, addDays } from './state.js'
+import { startTimerAs } from './timer.js'
 import './seonik.css'
 
 let root = null
@@ -17,6 +18,17 @@ const todayKey = () => dateKey(new Date())
 export function renderSeonik() {
   root = document.getElementById('seonik-container')
   if (!root) return
+
+    // Защита: если блок seonik отсутствует в данных — создаём
+  if (!state.seonik) {
+    state.seonik = {
+      eveningTarget: 60,
+      dayTarget: 60,
+      daySplit: 30,
+      history: {}
+    }
+  }
+  if (!state.seonik.history) state.seonik.history = {}
 
   const s = state.seonik
   const today = todayKey()
@@ -44,6 +56,7 @@ export function renderSeonik() {
           <div class="sn-block-head">
             <span class="sn-block-title">Вечерний час</span>
             <span class="sn-block-sub">${todayData.evening} / ${s.eveningTarget} мин</span>
+             <div class="sn-hint">⏱ Кнопки «▶ Таймер» запускают таймер фокуса в категории «Seonik» — время засчитывается сюда автоматически. С 17:00 — в вечерний час.</div>
           </div>
           <div class="sn-ring-wrap">
             <svg class="sn-ring" viewBox="0 0 120 120">
@@ -63,6 +76,7 @@ export function renderSeonik() {
             <button class="sn-add-btn" data-add="evening" data-min="30">+30</button>
             <button class="sn-add-btn" data-add="evening" data-min="60">+60</button>
           </div>
+            <button class="sn-timer-btn" data-timer="evening">▶ Таймер вечернего часа</button>
         </div>
 
         <!-- ДНЕВНОЙ ЧАС (опциональный) -->
@@ -90,6 +104,7 @@ export function renderSeonik() {
               <button class="sn-add-btn" data-add="day" data-min="60">+60</button>
             </div>
           </div>
+           <button class="sn-timer-btn" data-timer="day">▶ Таймер дневного часа</button>
         ` : ''}
       </div>
 
@@ -134,6 +149,17 @@ export function renderSeonik() {
     const type = b.dataset.add
     const min = parseInt(b.dataset.min, 10)
     addTime(type, min)
+    // Вечер — полный остаток часа (минимум 15 мин), день — по разбивке (30 или 60)
+    const key = todayKey()
+    const data = state.seonik.history[key] || { evening: 0, day: 0 }
+    if (b.dataset.timer === 'evening') {
+      const rest = Math.max(15, state.seonik.eveningTarget - data.evening)
+      startTimerAs('Seonik', Math.min(120, rest))
+    } else {
+      startTimerAs('Seonik', state.seonik.daySplit)
+    }
+    // Плавно прокручиваем к таймеру, чтобы видеть, что он пошёл
+    document.getElementById('timer-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }))
 
   // Настройки

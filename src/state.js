@@ -81,6 +81,7 @@ export const defaultState = {
     currentCategory: 'Английский 20 мин',
     categories: {
       'Английский 20 мин': { today: 0, week: 0 },
+      'Seonik': { today: 0, week: 0 },
       'Python / PyQt6': { today: 0, week: 0 },
       'Отчёт для приюта': { today: 0, week: 0 },
       'Чтение (право)': { today: 0, week: 0 },
@@ -193,6 +194,27 @@ export async function loadUserData(userId) {
   // === МИГРАЦИЯ ПРИВЫЧЕК ===
   migrateHabits()
   
+  // === МИГРАЦИЯ SEONIK (если в старых данных нет этого блока) ===
+  if (!state.seonik) {
+    state.seonik = {
+      eveningTarget: 60,
+      dayTarget: 60,
+      daySplit: 30,
+      history: {}
+    }
+    console.log('🆕 Инициализирован блок seonik')
+  }
+  // === МИГРАЦИЯ: категория Seonik в существующих данных ===
+  if (state.focus && state.focus.categories && !state.focus.categories['Seonik']) {
+    state.focus.categories['Seonik'] = { today: 0, week: 0 }
+  }
+
+  // Гарантируем, что history всегда объект
+  if (!state.seonik.history) state.seonik.history = {}
+  if (!state.seonik.eveningTarget) state.seonik.eveningTarget = 60
+  if (!state.seonik.dayTarget) state.seonik.dayTarget = 60
+  if (!state.seonik.daySplit) state.seonik.daySplit = 30
+
   // === МИГРАЦИЯ ПЛАНА (добавляем поле date к существующим задачам) ===
   if (state.schedule && state.schedule.tasks && state.schedule.tasks.length) {
     state.schedule.tasks.forEach(t => {
