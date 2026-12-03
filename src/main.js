@@ -1,9 +1,10 @@
 import { loginWithGitHub, logout, onAuthChange, getSession } from './supabase.js'
-import { loadUserData, state } from './state.js'
+import { loadUserData, state, saveState } from './state.js'
+import { renderTimer, setCurrentUser } from './timer.js'
 import './style.css'
 
 let currentUser = null
-let isLoading = false  // ← Добавили флаг
+let isLoading = false
 
 // === ЭКРАН ВХОДА ===
 function showLoginScreen() {
@@ -28,41 +29,57 @@ function showLoginScreen() {
 function showDashboard() {
   const app = document.getElementById('app')
   app.innerHTML = `
-    <div style="padding: 40px; font-family: 'Manrope', sans-serif;">
-      <h1 style="font-family: 'Caveat', cursive; font-size: 48px; color: #1F3A12;">
-        Привет, ${state.user.name}! 👋
-      </h1>
-      <p style="font-size: 18px; color: #5A6B55;">
-        Данные успешно загружены из Supabase. 
-        Фокус сегодня: <strong>${state.focus.todayMinutes} мин</strong>.
-      </p>
-      <button onclick="window.location.reload()" style="margin-top: 20px; padding: 10px 20px; cursor: pointer;">
-        Выйти (тест)
-      </button>
+    <div class="dashboard">
+      <header class="topbar">
+        <h1 class="logo">sveta<span>*</span></h1>
+        <div class="cloud-status" id="cloudStatus">☁️ подключено</div>
+      </header>
+      <main class="content">
+        <div class="greet-block">
+          <div class="greet-sub" id="greetSub">привет</div>
+          <h1 class="greet-title" id="greetTitle">ДОБРЫЙ ДЕНЬ, СВЕТЛАНА</h1>
+        </div>
+        <div id="timer-container"></div>
+      </main>
     </div>
   `
+  
+  // Рендерим таймер
+  renderTimer()
+  renderGreeting()
 }
 
-// === ЛОГИКА АВТОРИЗАЦИИ (с защитой от повторов) ===
+function renderGreeting() {
+  const hour = new Date().getHours()
+  let greet = "ДОБРОЙ НОЧИ", sub = "bonne nuit"
+  if (hour >= 5 && hour < 12) { greet = "ДОБРОЕ УТРО"; sub = "bonjour, ma belle" }
+  else if (hour >= 12 && hour < 18) { greet = "ДОБРЫЙ ДЕНЬ"; sub = "bon après-midi" }
+  else if (hour >= 18 && hour < 23) { greet = "ДОБРЫЙ ВЕЧЕР"; sub = "bonsoir, ma belle" }
+  
+  const subEl = document.getElementById('greetSub')
+  const titleEl = document.getElementById('greetTitle')
+  if (subEl) subEl.innerText = sub
+  if (titleEl) titleEl.innerText = `${greet}, ${state.user.name.toUpperCase()}`
+}
+
+// === ЛОГИКА АВТОРИЗАЦИИ ===
 async function handleAuth(session) {
-  if (isLoading) return  // ← Если уже грузим — выходим
+  if (isLoading) return
   isLoading = true
   
   if (session) {
     currentUser = session.user
+    setCurrentUser(currentUser)  // Передаём в timer.js
     await loadUserData(currentUser.id)
     showDashboard()
   } else {
     currentUser = null
-    isLoading = false  // ← Сбрасываем флаг
+    isLoading = false
     showLoginScreen()
   }
 }
 
-// Слушаем изменения
 onAuthChange(handleAuth)
-
-// Проверяем при загрузке
 getSession().then(session => {
   if (session) handleAuth(session)
   else showLoginScreen()
