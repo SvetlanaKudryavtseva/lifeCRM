@@ -30,7 +30,12 @@ function formatDateLabel(key) {
 // Получить задачи на конкретную дату
 // Получить задачи на конкретную дату + автозадача Seonik
 function getTasksForDate(key) {
-  const tasks = (state.schedule.tasks || []).filter(t => t.date === key)
+    // === ЗАЩИТА: если массива задач нет — создаём ===
+  if (!state.schedule.tasks) {
+    state.schedule.tasks = []
+    saveState()
+  }
+    const tasks = (state.schedule.tasks || []).filter(t => t.date === key)
   
   // === АВТОЗАДАЧА SEONIK ===
   // Каждый день создаётся автоматически с нужным названием и временем

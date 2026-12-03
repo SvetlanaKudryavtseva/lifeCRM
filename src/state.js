@@ -209,6 +209,13 @@ export async function loadUserData(userId) {
     state.focus.categories['Seonik'] = { today: 0, week: 0 }
   }
 
+    // === МИГРАЦИЯ ПЛАНА: массив tasks должен существовать ===
+  if (state.schedule && !state.schedule.tasks) {
+    state.schedule.tasks = []
+    console.log('🆕 Инициализирован массив schedule.tasks')
+  }
+  if (!state.schedule.viewDate) state.schedule.viewDate = todayKey()
+
   // Гарантируем, что history всегда объект
   if (!state.seonik.history) state.seonik.history = {}
   if (!state.seonik.eveningTarget) state.seonik.eveningTarget = 60
