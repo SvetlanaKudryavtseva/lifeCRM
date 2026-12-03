@@ -333,11 +333,23 @@
   let currentUser = null;
 
   // === АВТОРИЗАЦИЯ ===
+  //async function loginWithGitHub() {
+  //  const { error } = await sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin + window.location.pathname } });
+  //  if (error) alert('Ошибка входа: ' + error.message);
+  //}
+
   async function loginWithGitHub() {
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin + window.location.pathname } });
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const redirectUrl = isLocal 
+      ? 'http://localhost:3000/' 
+      : window.location.origin + window.location.pathname;
+    
+    const { error } = await sb.auth.signInWithOAuth({ 
+      provider: 'github', 
+      options: { redirectTo: redirectUrl } 
+    });
     if (error) alert('Ошибка входа: ' + error.message);
   }
-
   async function logout() {
     await sb.auth.signOut();
     window.location.reload();
