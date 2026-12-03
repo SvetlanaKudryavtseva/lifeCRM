@@ -1,16 +1,36 @@
 // ============================================================
-//  schedule.js — ПЛАН НА СЕГОДНЯ
-//  Два режима: «Список» (просто задачи) и «По времени» (с часами).
-//  Переключатель сохраняет выбор, задачи синхронизируются через state.
+//  schedule.js — ПЛАН НА СЕГОДНЯ + ПЕРЕНОС ЗАДАЧ
+//  Два режима: «Список» и «По времени».
+//  Каждая задача привязана к дате, можно переносить на любой день.
+//  Навигация по дням: стрелки назад/вперёд, кнопка "сегодня".
 // ============================================================
 
-import { state, saveState } from './state.js'
+import { state, saveState, dateKey, addDays } from './state.js'
+import './schedule.css'
 
 let root = null
 let els = {}
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const todayKey = () => dateKey(new Date())
+const isToday = (key) => key === todayKey()
+
+// Форматирование даты для заголовка
+function formatDateLabel(key) {
+  if (isToday(key)) return 'Сегодня'
+  const tomorrow = dateKey(addDays(new Date(), 1))
+  if (key === tomorrow) return 'Завтра'
+  const yesterday = dateKey(addDays(new Date(), -1))
+  if (key === yesterday) return 'Вчера'
+  const d = new Date(key + 'T12:00:00')
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })
+}
+
+// Получить задачи на конкретную дату
+function getTasksForDate(key) {
+  return (state.schedule.tasks || []).filter(t => t.date === key)
+}
 
 // === РЕНДЕР КАРТОЧКИ ===
 export function renderSchedule() {
@@ -18,7 +38,12 @@ export function renderSchedule() {
   if (!root) return
 
   const mode = state.schedule.mode || 'time'
-  const tasks = state.schedule.tasks || []
+  const viewDate = state.schedule.viewDate || todayKey()
+  const tasks = getTasksForDate(viewDate).sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+  const doneCount = tasks.filter(t => t.done).length
+
+  // Считаем просроченные (невыполненные задачи в прошлом)
+  const overdue = (state.schedule.tasks || []).filter(t => !t.done && t.date < todayKey()).length
 
   root.innerHTML = `
     <section class="sc-card">
@@ -36,18 +61,34 @@ export function renderSchedule() {
         </div>
       </div>
 
-      <div class="sc-progress">
-        <i class="sc-bar" style="width: ${tasks.length ? (tasks.filter(t => t.done).length / tasks.length * 100) : 0}%"></i>
+      <!-- Навигация по дням -->
+      <div class="sc-nav">
+        <button class="sc-nav-btn" id="scPrev">‹</button>
+        <div class="sc-nav-date">
+          <span class="sc-nav-label">${formatDateLabel(viewDate)}</span>
+          ${!isToday(viewDate) ? `<button class="sc-nav-today" id="scToday">сегодня</button>` : ''}
+        </div>
+        <button class="sc-nav-btn" id="scNext">›</button>
       </div>
-      <div class="sc-sub">${tasks.filter(t => t.done).length} из ${tasks.length} выполнено</div>
+
+      <div class="sc-progress">
+        <i class="sc-bar" style="width: ${tasks.length ? (doneCount / tasks.length * 100) : 0}%"></i>
+      </div>
+      <div class="sc-sub">
+        ${doneCount} из ${tasks.length} выполнено
+        ${overdue > 0 ? `<span class="sc-overdue">⚠ ${overdue} просрочено</span>` : ''}
+      </div>
 
       <ul class="sc-list">
         ${tasks.length ? tasks.map(t => `
-          <li class="sc-task ${t.done ? 'done' : ''}" data-id="${t.id}">
+          <li class="sc-task ${t.done ? 'done' : ''} ${t.date < todayKey() && !t.done ? 'overdue' : ''}" data-id="${t.id}">
             ${mode === 'time' && t.time ? `<span class="sc-time">${esc(t.time)}</span>` : ''}
             <input class="sc-check" type="checkbox" ${t.done ? 'checked' : ''} data-check="${t.id}">
             <span class="sc-title-text">${esc(t.title)}</span>
-            <button class="sc-del" data-del="${t.id}" title="Удалить">×</button>
+            <div class="sc-actions">
+              <button class="sc-move" data-move="${t.id}" title="Перенести на другой день">📅</button>
+              <button class="sc-del" data-del="${t.id}" title="Удалить">×</button>
+            </div>
           </li>
         `).join('') : '<li class="sc-empty">Пока пусто. Добавь первую задачу кнопкой «＋».</li>'}
       </ul>
@@ -58,6 +99,20 @@ export function renderSchedule() {
         <button class="sc-btn primary" id="scAdd">＋</button>
       </div>
     </section>
+
+    <!-- Модалка переноса задачи -->
+    <div class="sc-modal" id="scMoveModal">
+      <div class="sc-modal-card">
+        <div class="sc-modal-title">Перенести задачу</div>
+        <div class="sc-modal-options">
+          <button class="sc-modal-btn" data-move-to="${todayKey()}">Сегодня</button>
+          <button class="sc-modal-btn" data-move-to="${dateKey(addDays(new Date(), 1))}">Завтра</button>
+          <button class="sc-modal-btn" data-move-to="${dateKey(addDays(new Date(), 2))}">Послезавтра</button>
+          <input class="sc-input" id="scMoveDate" type="date" min="${todayKey()}">
+        </div>
+        <button class="sc-btn" id="scMoveCancel">Отмена</button>
+      </div>
+    </div>
   `
 
   els = {
@@ -65,7 +120,12 @@ export function renderSchedule() {
     list: root.querySelector('.sc-list'),
     time: root.querySelector('#scTime'),
     title: root.querySelector('#scTitle'),
-    add: root.querySelector('#scAdd')
+    add: root.querySelector('#scAdd'),
+    prev: root.querySelector('#scPrev'),
+    next: root.querySelector('#scNext'),
+    today: root.querySelector('#scToday'),
+    moveModal: root.querySelector('#scMoveModal'),
+    moveCancel: root.querySelector('#scMoveCancel')
   }
 
   // Переключатель режимов
@@ -75,12 +135,33 @@ export function renderSchedule() {
     renderSchedule()
   }))
 
-  // Добавление задачи
-  els.add.addEventListener('click', addTask)
-  els.title.addEventListener('keydown', e => { if (e.key === 'Enter') addTask() })
-  if (els.time) els.time.addEventListener('keydown', e => { if (e.key === 'Enter') addTask() })
+  // Навигация по дням
+  els.prev.addEventListener('click', () => {
+    const d = new Date(viewDate + 'T12:00:00')
+    state.schedule.viewDate = dateKey(addDays(d, -1))
+    saveState()
+    renderSchedule()
+  })
+  els.next.addEventListener('click', () => {
+    const d = new Date(viewDate + 'T12:00:00')
+    state.schedule.viewDate = dateKey(addDays(d, 1))
+    saveState()
+    renderSchedule()
+  })
+  if (els.today) {
+    els.today.addEventListener('click', () => {
+      state.schedule.viewDate = todayKey()
+      saveState()
+      renderSchedule()
+    })
+  }
 
-  // Делегирование: чекбоксы и удаление
+  // Добавление задачи
+  els.add.addEventListener('click', () => addTask(viewDate))
+  els.title.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(viewDate) })
+  if (els.time) els.time.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(viewDate) })
+
+  // Делегирование: чекбоксы, удаление, перенос
   els.list.addEventListener('change', e => {
     const c = e.target.closest('[data-check]')
     if (c) toggleTask(c.dataset.check)
@@ -88,10 +169,51 @@ export function renderSchedule() {
   els.list.addEventListener('click', e => {
     const d = e.target.closest('[data-del]')
     if (d) deleteTask(d.dataset.del)
+    const m = e.target.closest('[data-move]')
+    if (m) openMoveModal(m.dataset.move)
   })
+
+  // Модалка переноса
+  els.moveCancel.addEventListener('click', closeMoveModal)
+  els.moveModal.addEventListener('click', e => {
+    if (e.target.id === 'scMoveModal') closeMoveModal()
+  })
+  root.querySelectorAll('[data-move-to]').forEach(b => b.addEventListener('click', () => {
+    const targetDate = b.dataset.moveTo
+    moveTask(targetDate)
+  }))
+  const dateInput = root.querySelector('#scMoveDate')
+  if (dateInput) {
+    dateInput.addEventListener('change', () => {
+      if (dateInput.value) moveTask(dateInput.value)
+    })
+  }
 }
 
-function addTask() {
+let currentMoveId = null
+
+function openMoveModal(id) {
+  currentMoveId = id
+  els.moveModal.classList.add('show')
+}
+
+function closeMoveModal() {
+  currentMoveId = null
+  els.moveModal.classList.remove('show')
+}
+
+function moveTask(targetDate) {
+  if (!currentMoveId) return
+  const t = state.schedule.tasks.find(x => x.id === currentMoveId)
+  if (t) {
+    t.date = targetDate
+    saveState()
+    closeMoveModal()
+    renderSchedule()
+  }
+}
+
+function addTask(viewDate) {
   const title = els.title.value.trim()
   if (!title) return
 
@@ -99,11 +221,11 @@ function addTask() {
     id: uid(),
     title,
     done: false,
-    time: els.time ? els.time.value : ''
+    time: els.time ? els.time.value : '',
+    date: viewDate
   }
 
   state.schedule.tasks.push(task)
-  state.schedule.tasks.sort((a, b) => (a.time || '').localeCompare(b.time || ''))
   saveState()
   renderSchedule()
   els.title.value = ''

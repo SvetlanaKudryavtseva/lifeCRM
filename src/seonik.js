@@ -5,6 +5,7 @@
 // ============================================================
 
 import { state, saveState, dateKey, addDays } from './state.js'
+import './seonik.css'
 
 let root = null
 let els = {}

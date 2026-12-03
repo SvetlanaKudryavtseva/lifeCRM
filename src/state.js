@@ -90,8 +90,9 @@ export const defaultState = {
   },
     // === ПЛАН НА СЕГОДНЯ ===
   schedule: {
-    mode: 'time',  // 'list' | 'time'
-    tasks: []      // { id, time, title, done }
+    mode: 'time',        // 'list' | 'time'
+    viewDate: new Date().toDateString(),  // какой день показываем
+    tasks: []            // { id, date, time, title, done }
   },
   // === SEONIK: ТРЕКЕР ЧАСОВ ===
   seonik: {
@@ -191,7 +192,15 @@ export async function loadUserData(userId) {
 
   // === МИГРАЦИЯ ПРИВЫЧЕК ===
   migrateHabits()
-
+  
+  // === МИГРАЦИЯ ПЛАНА (добавляем поле date к существующим задачам) ===
+  if (state.schedule && state.schedule.tasks && state.schedule.tasks.length) {
+    state.schedule.tasks.forEach(t => {
+      if (!t.date) t.date = todayKey()
+    })
+    if (!state.schedule.viewDate) state.schedule.viewDate = todayKey()
+  }
+  
   // === СБРОС НА НОВЫЙ ДЕНЬ ===
   const todayStr = new Date().toDateString()
   if (state.focus.lastDate !== todayStr) {
