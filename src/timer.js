@@ -149,3 +149,173 @@ export function togglePause() {
   if (timerPaused) {
     clearInterval(timerInterval)
     if (label) label.innerText = 'ПАУЗА'
+  } else {
+    timerInterval = setInterval(() => {
+      timerRemaining--
+      updateTimerDisplay()
+      if (timerRemaining <= 0) completeTimer(Math.ceil(timerTotal / 60))
+    }, 1000)
+    if (label) label.innerText = 'МИНУТ ИДЁТ'
+  }
+  updatePauseButton()
+}
+
+export function stopTimer() {
+  clearInterval(timerInterval)
+  timerInterval = null
+  timerRunning = false
+  timerPaused = false
+  timerRemaining = 0
+  timerTotal = 0
+  updateTimerDisplay()
+  updatePauseButton()
+  const label = document.getElementById('timerLabel')
+  if (label) label.innerText = 'МИНУТ ИДЁТ'
+}
+
+function completeTimer(mins) {
+  stopTimer()
+  const cat = state.focus.currentCategory || 'Другое'
+  
+  if (!state.focus.categories[cat]) {
+    state.focus.categories[cat] = { today: 0, week: 0 }
+  }
+  state.focus.categories[cat].today += mins
+  state.focus.categories[cat].week += mins
+  state.focus.todayMinutes += mins
+  state.focus.weeklyMinutes += mins
+  
+  saveState(currentUser?.id)
+  renderTimer()  // Перерисовываем с обновлёнными данными
+  
+  alert(`✨ Отлично! +${mins} минут в фокусе (${cat})`)
+}
+
+// === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
+
+function updateTimerDisplay() {
+  const mins = Math.floor(timerRemaining / 60)
+  const secs = timerRemaining % 60
+  const timeEl = document.getElementById('timerTime')
+  const progressEl = document.getElementById('timerProgress')
+  
+  if (timeEl) {
+    timeEl.innerText = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`
+  }
+
+  // Круговой прогресс
+  const circumference = 2 * Math.PI * 90  // 565.48
+  if (progressEl && timerTotal > 0) {
+    const progress = timerRemaining / timerTotal
+    progressEl.style.strokeDashoffset = circumference * (1 - progress)
+  } else if (progressEl) {
+    progressEl.style.strokeDashoffset = 0
+  }
+}
+
+function updatePauseButton() {
+  const btn = document.getElementById('pauseBtn')
+  if (!btn) return
+  
+  if (timerPaused) {
+    btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>'
+    btn.title = 'Продолжить'
+  } else {
+    btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
+    btn.title = 'Пауза'
+  }
+}
+
+function renderFocusStats() {
+  const container = document.getElementById('focusCategoriesStats')
+  if (!container) return
+
+  const total = state.focus.weeklyMinutes || 1
+  const cats = Object.entries(state.focus.categories || {})
+    .filter(([_, v]) => v.week > 0)
+    .sort((a, b) => b[1].week - a[1].week)
+
+  if (cats.length === 0) {
+    container.innerHTML = '<div style="opacity:0.7; font-size:13px;">На этой неделе пока нет записей. Запусти таймер!</div>'
+    return
+  }
+
+  const colors = ['#B6D98C', '#C98FD3', '#E8D5B7', '#8FB8C9', '#D4A5A5', '#A5B4D4']
+  container.innerHTML = cats.map(([name, val], i) => {
+    const pct = Math.round((val.week / total) * 100)
+    const mins = val.week
+    const color = colors[i % colors.length]
+    return `
+      <div class="cat-stat-row">
+        <div class="cat-stat-name">${name}</div>
+        <div class="cat-stat-bar">
+          <div class="cat-stat-fill" style="width: ${pct}%; background: ${color};"></div>
+        </div>
+        <div class="cat-stat-time">${formatMinutes(mins)}</div>
+      </div>
+    `
+  }).join('')
+}
+
+export function formatMinutes(m) {
+  if (m < 60) return `${m} мин`
+  const h = Math.floor(m / 60)
+  const min = m % 60
+  return min > 0 ? `${h} ч ${min} м` : `${h} ч`
+}
+
+// === МОДАЛЬНОЕ ОКНО "+ ВРУЧНУЮ" ===
+
+export function openManualModal() {
+  const modal = document.getElementById('manualModal')
+  if (modal) modal.classList.add('active')
+}
+
+export function closeManualModal(e) {
+  if (!e || e.target.id === 'manualModal') {
+    const modal = document.getElementById('manualModal')
+    if (modal) modal.classList.remove('active')
+  }
+}
+
+export function addManualTime(mins) {
+  const cat = state.focus.currentCategory || 'Другое'
+  if (!state.focus.categories[cat]) {
+    state.focus.categories[cat] = { today: 0, week: 0 }
+  }
+  state.focus.categories[cat].today += mins
+  state.focus.categories[cat].week += mins
+  state.focus.todayMinutes += mins
+  state.focus.weeklyMinutes += mins
+  
+  saveState(currentUser?.id)
+  closeManualModal()
+  renderTimer()
+}
+
+export function addCustomManualTime() {
+  const input = document.getElementById('manualMinutes')
+  const mins = parseInt(input.value)
+  if (mins && mins > 0) {
+    addManualTime(mins)
+    input.value = ''
+  }
+}
+
+// === ЭКСПОРТ ДЛЯ ГЛОБАЛЬНОГО ДОСТУПА (для onclick в HTML) ===
+let currentUser = null
+
+export function setCurrentUser(user) {
+  currentUser = user
+}
+
+// Делаем функции доступными из HTML через window
+if (typeof window !== 'undefined') {
+  window.timerStart = startTimer
+  window.timerTogglePause = togglePause
+  window.timerStop = stopTimer
+  window.timerOpenManual = openManualModal
+  window.timerCloseManual = closeManualModal
+  window.timerAddManual = addManualTime
+  window.timerAddCustomManual = addCustomManualTime
+}
