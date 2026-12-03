@@ -28,8 +28,45 @@ function formatDateLabel(key) {
 }
 
 // Получить задачи на конкретную дату
+// Получить задачи на конкретную дату + автозадача Seonik
 function getTasksForDate(key) {
-  return (state.schedule.tasks || []).filter(t => t.date === key)
+  const tasks = (state.schedule.tasks || []).filter(t => t.date === key)
+  
+  // === АВТОЗАДАЧА SEONIK ===
+  // Каждый день создаётся автоматически с нужным названием и временем
+  const d = new Date(key + 'T12:00:00')
+  const dayOfWeek = d.getDay() // 0=вс, 1=пн, ..., 6=сб
+  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6
+  
+  const seonikTitle = isWeekend ? 'Seonik — 1 час утром' : 'Seonik — 1 час вечером'
+  const seonikTime = isWeekend ? '09:00' : '19:00'
+  const seonikSlot = isWeekend ? 'day' : 'evening'
+  
+  // Ищем существующую автозадачу Seonik на этот день
+  let seonikTask = tasks.find(t => t.isSeonik && t.date === key)
+  
+  // Если нет — создаём; если есть, но название не совпадает — обновляем
+  if (!seonikTask) {
+    seonikTask = {
+      id: 'seonik-' + key,
+      title: seonikTitle,
+      time: seonikTime,
+      done: false,
+      date: key,
+      isSeonik: true,
+      slot: seonikSlot
+    }
+    state.schedule.tasks.push(seonikTask)
+    saveState()
+  } else if (seonikTask.title !== seonikTitle || seonikTask.time !== seonikTime) {
+    seonikTask.title = seonikTitle
+    seonikTask.time = seonikTime
+    seonikTask.slot = seonikSlot
+    saveState()
+  }
+  
+  // Возвращаем все задачи, отсортированные по времени
+  return tasks.sort((a, b) => (a.time || '').localeCompare(b.time || ''))
 }
 
 // === РЕНДЕР КАРТОЧКИ ===
@@ -81,13 +118,13 @@ export function renderSchedule() {
 
       <ul class="sc-list">
         ${tasks.length ? tasks.map(t => `
-          <li class="sc-task ${t.done ? 'done' : ''} ${t.date < todayKey() && !t.done ? 'overdue' : ''}" data-id="${t.id}">
+          <li class="sc-task ${t.done ? 'done' : ''} ${t.isSeonik ? 'seonik' : ''} ${t.date < todayKey() && !t.done ? 'overdue' : ''}" data-id="${t.id}">
             ${mode === 'time' && t.time ? `<span class="sc-time">${esc(t.time)}</span>` : ''}
             <input class="sc-check" type="checkbox" ${t.done ? 'checked' : ''} data-check="${t.id}">
             <span class="sc-title-text">${esc(t.title)}</span>
             <div class="sc-actions">
-              <button class="sc-move" data-move="${t.id}" title="Перенести на другой день">📅</button>
-              <button class="sc-del" data-del="${t.id}" title="Удалить">×</button>
+              ${!t.isSeonik ? `<button class="sc-move" data-move="${t.id}" title="Перенести на другой день">📅</button>` : ''}
+              ${!t.isSeonik ? `<button class="sc-del" data-del="${t.id}" title="Удалить">×</button>` : '<span class="sc-seonik-badge">👦</span>'}
             </div>
           </li>
         `).join('') : '<li class="sc-empty">Пока пусто. Добавь первую задачу кнопкой «＋».</li>'}
@@ -237,6 +274,23 @@ function toggleTask(id) {
   const t = state.schedule.tasks.find(x => x.id === id)
   if (t) {
     t.done = !t.done
+    
+    // === СИНХРОНИЗАЦИЯ С ТРЕКЕРОМ SEONIK ===
+    if (t.isSeonik) {
+      if (!state.seonik) state.seonik = { eveningTarget: 60, dayTarget: 60, daySplit: 30, history: {} }
+      if (!state.seonik.history) state.seonik.history = {}
+      if (!state.seonik.history[t.date]) state.seonik.history[t.date] = { evening: 0, day: 0 }
+      
+      const slot = t.slot || 'evening'
+      if (t.done) {
+        state.seonik.history[t.date][slot] += 60  // добавляем час
+        console.log(`👦 Seonik из задач: +60 мин (${slot})`)
+      } else {
+        state.seonik.history[t.date][slot] = Math.max(0, state.seonik.history[t.date][slot] - 60)
+        console.log(`👦 Seonik из задач: -60 мин (${slot})`)
+      }
+    }
+    
     saveState()
     renderSchedule()
   }

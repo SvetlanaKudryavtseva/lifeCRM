@@ -132,3 +132,18 @@
 }
 .sc-modal-btn:hover { background: #B6D98C; border-color: #B6D98C; }
 .sc-modal-options .sc-input { margin-top: 4px; }
+
+/* === АВТОЗАДАЧА SEONIK === */
+.sc-task.seonik {
+  background: linear-gradient(90deg, rgba(201, 143, 211, .15), rgba(201, 143, 211, .05));
+  border-left-color: #C98FD3;
+  font-weight: 700;
+}
+.sc-task.seonik .sc-title-text {
+  color: #1F3A12;
+  font-weight: 800;
+}
+.sc-seonik-badge {
+  font-size: 18px;
+  padding: 4px 8px;
+}

@@ -56,7 +56,6 @@ export function renderSeonik() {
           <div class="sn-block-head">
             <span class="sn-block-title">Вечерний час</span>
             <span class="sn-block-sub">${todayData.evening} / ${s.eveningTarget} мин</span>
-             <div class="sn-hint">⏱ Кнопки «▶ Таймер» запускают таймер фокуса в категории «Seonik» — время засчитывается сюда автоматически. С 17:00 — в вечерний час.</div>
           </div>
           <div class="sn-ring-wrap">
             <svg class="sn-ring" viewBox="0 0 120 120">
@@ -103,10 +102,11 @@ export function renderSeonik() {
               <button class="sn-add-btn" data-add="day" data-min="${s.daySplit}">+${s.daySplit}</button>
               <button class="sn-add-btn" data-add="day" data-min="60">+60</button>
             </div>
+            <button class="sn-timer-btn" data-timer="day">▶ Таймер дневного часа</button>
           </div>
-           <button class="sn-timer-btn" data-timer="day">▶ Таймер дневного часа</button>
         ` : ''}
       </div>
+           <div class="sn-hint">⏱ Кнопки «▶ Таймер» запускают таймер фокуса в категории «Seonik» — время засчитывается сюда автоматически. С 17:00 — в вечерний час.</div>
 
       <!-- НЕДЕЛЬНАЯ СТАТИСТИКА -->
       <div class="sn-week">
@@ -144,21 +144,25 @@ export function renderSeonik() {
     saveSettings: root.querySelector('#snSaveSettings')
   }
 
-  // Кнопки добавления времени
+  // === Кнопки добавления времени вручную (+15, +30, +60) ===
   root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
     const type = b.dataset.add
     const min = parseInt(b.dataset.min, 10)
     addTime(type, min)
-    // Вечер — полный остаток часа (минимум 15 мин), день — по разбивке (30 или 60)
+  }))
+
+  // === Кнопки запуска таймера фокуса (▶ Таймер) ===
+  root.querySelectorAll('[data-timer]').forEach(b => b.addEventListener('click', () => {
     const key = todayKey()
     const data = state.seonik.history[key] || { evening: 0, day: 0 }
+
     if (b.dataset.timer === 'evening') {
       const rest = Math.max(15, state.seonik.eveningTarget - data.evening)
       startTimerAs('Seonik', Math.min(120, rest))
     } else {
       startTimerAs('Seonik', state.seonik.daySplit)
     }
-    // Плавно прокручиваем к таймеру, чтобы видеть, что он пошёл
+
     document.getElementById('timer-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }))
 
