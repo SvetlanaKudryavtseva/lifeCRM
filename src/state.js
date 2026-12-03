@@ -36,10 +36,12 @@ let saveTimeout
 export async function loadUserData(userId) {
   console.log('⏳ Загрузка данных...')
   
-  const { data, error } = await sb
+    const { data, error } = await sb
     .from('user_data')
     .select('*')
     .eq('user_id', userId)
+    .order('created_at', { ascending: false })  // Сначала самые новые
+    .limit(1)                                    // Только одна запись
     .single()
 
   if (data && data.data) {

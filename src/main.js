@@ -3,6 +3,7 @@ import { loadUserData, state } from './state.js'
 import './style.css'
 
 let currentUser = null
+let isLoading = false  // ← Добавили флаг
 
 // === ЭКРАН ВХОДА ===
 function showLoginScreen() {
@@ -23,7 +24,7 @@ function showLoginScreen() {
   document.getElementById('loginBtn').addEventListener('click', loginWithGitHub)
 }
 
-// === ЭКРАН КАБИНЕТА (пока заглушка) ===
+// === ЭКРАН КАБИНЕТА ===
 function showDashboard() {
   const app = document.getElementById('app')
   app.innerHTML = `
@@ -42,14 +43,18 @@ function showDashboard() {
   `
 }
 
-// === ЛОГИКА АВТОРИЗАЦИИ ===
+// === ЛОГИКА АВТОРИЗАЦИИ (с защитой от повторов) ===
 async function handleAuth(session) {
+  if (isLoading) return  // ← Если уже грузим — выходим
+  isLoading = true
+  
   if (session) {
     currentUser = session.user
     await loadUserData(currentUser.id)
     showDashboard()
   } else {
     currentUser = null
+    isLoading = false  // ← Сбрасываем флаг
     showLoginScreen()
   }
 }
@@ -57,7 +62,7 @@ async function handleAuth(session) {
 // Слушаем изменения
 onAuthChange(handleAuth)
 
-// Проверяем при загрузке страницы
+// Проверяем при загрузке
 getSession().then(session => {
   if (session) handleAuth(session)
   else showLoginScreen()
