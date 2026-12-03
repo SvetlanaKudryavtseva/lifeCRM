@@ -1,10 +1,14 @@
 import { loginWithGitHub, logout, onAuthChange, getSession } from './supabase.js'
 import { loadUserData, state, saveState } from './state.js'
+import { setCurrentUserId } from './state.js'  // ← добавь
 import { renderTimer, setCurrentUser } from './timer.js'
+
 import './style.css'
 
 let currentUser = null
 let isLoading = false
+
+
 
 // === ЭКРАН ВХОДА ===
 function showLoginScreen() {
@@ -69,7 +73,7 @@ async function handleAuth(session) {
   
   if (session) {
     currentUser = session.user
-    setCurrentUser(currentUser)  // Передаём в timer.js
+    setCurrentUserId(currentUser.id)  // Передаём в timer.js
     await loadUserData(currentUser.id)
     showDashboard()
   } else {
