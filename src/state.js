@@ -214,7 +214,7 @@ export async function loadUserData(userId) {
     state.schedule.tasks = []
     console.log('🆕 Инициализирован массив schedule.tasks')
   }
-  if (!state.schedule.viewDate) state.schedule.viewDate = todayKey()
+  if (!state.schedule.viewDate) state.schedule.viewDate = dateKey(new Date())
 
   // Гарантируем, что history всегда объект
   if (!state.seonik.history) state.seonik.history = {}
