@@ -10,10 +10,11 @@ import './schedule.css'
 
 let root = null
 let els = {}
-
+// === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
+// todayKey возвращает сегодняшнюю дату в формате 'YYYY-MM-DD'
+const todayKey = () => dateKey(new Date())
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const todayKey = () => dateKey(new Date())
 const isToday = (key) => key === todayKey()
 
 // Форматирование даты для заголовка
