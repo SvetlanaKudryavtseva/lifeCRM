@@ -1,5 +1,6 @@
 import { loginWithGitHub, logout, onAuthChange, getSession } from './supabase.js'
 import { loadUserData, state, setCurrentUserId } from './state.js'
+import { renderSidebar, updateSidebarUser } from './sidebar.js'
 import { renderTimer } from './timer.js'
 import { renderMusic } from './music.js'
 import { renderHabits } from './habits.js'
@@ -42,18 +43,18 @@ function showDashboard() {
   const app = document.getElementById('app')
   app.innerHTML = `
     <div class="dashboard">
+      <!-- Сайдбар (новый контейнер) -->
+      <div id="sidebar-container"></div>
+
+      <!-- Верхняя панель (упрощённая — только приветствие) -->
       <header class="topbar">
-        <h1 class="logo">sveta<span>*</span></h1>
-        <div class="topbar-right">
-          <div class="cloud-status" id="cloudStatus">☁️ подключено</div>
-          <button class="btn btn-small btn-light" id="logoutBtn">Выйти</button>
+        <div class="greet-block" style="margin:0;">
+          <div class="greet-sub" id="greetSub">привет</div>
+          <h1 class="greet-title" id="greetTitle" style="font-size:clamp(22px, 4vw, 32px);"></h1>
         </div>
       </header>
+
       <main class="content">
-        <div class="greet-block">
-          <div class="greet-sub" id="greetSub">привет</div>
-          <h1 class="greet-title" id="greetTitle"></h1>
-        </div>
         <div id="timer-container"></div>
         <div id="music-container"></div>
         <div id="habits-container"></div>
@@ -61,15 +62,16 @@ function showDashboard() {
         <div id="seonik-container"></div>
       </main>
     </div>`
-  document.getElementById('logoutBtn').addEventListener('click', logout)
+
   renderGreeting()
+  renderSidebar()          // ← рендерим сайдбар
+  updateSidebarUser(state.user.name)
   renderTimer()
   renderMusic()
   renderHabits()
   renderSchedule()
   renderSeonik()
 }
-
 async function handleAuth(session) {
   if (session) {
     if (loadedUserId === session.user.id) return

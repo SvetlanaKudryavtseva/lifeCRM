@@ -1,0 +1,119 @@
+/* ============================================================
+   sidebar.css — БОКОВАЯ ПАНЕЛЬ НАВИГАЦИИ
+   Фиксированный сайдбар слева на десктопе,
+   верхняя панель с бургером на мобильных.
+   ============================================================ */
+
+.sb {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  width: 260px;
+  background: linear-gradient(180deg, #16280F 0%, #1F3A12 60%, #2c4a20 100%);
+  color: #F2F5EC;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 18px;
+  z-index: 100;
+  overflow-y: auto;
+  box-shadow: 4px 0 24px rgba(22, 40, 15, .25);
+}
+
+/* Логотип */
+.sb-head { margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid rgba(242, 245, 236, .12); }
+.sb-logo { font-family: 'Caveat', cursive; font-size: 42px; font-weight: 700; color: #F2F5EC; line-height: 1; }
+.sb-logo span { color: #C98FD3; }
+.sb-sub { font-family: 'Caveat', cursive; font-size: 16px; color: rgba(242, 245, 236, .6); margin-top: 4px; font-style: italic; }
+
+/* Пользователь */
+.sb-user {
+  background: rgba(242, 245, 236, .08);
+  border: 1px solid rgba(242, 245, 236, .12);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+}
+.sb-user-name { font-weight: 700; font-size: 14px; color: #F2F5EC; }
+.sb-user-status { font-size: 11px; color: rgba(242, 245, 236, .6); margin-top: 2px; }
+
+/* Навигация */
+.sb-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.sb-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 12px; border-radius: 12px;
+  color: rgba(242, 245, 236, .75);
+  text-decoration: none;
+  font-size: 14px; font-weight: 600;
+  transition: all .18s;
+  border: 1px solid transparent;
+}
+.sb-item:hover {
+  background: rgba(242, 245, 236, .08);
+  color: #F2F5EC;
+}
+.sb-item.active {
+  background: rgba(182, 217, 140, .18);
+  border-color: rgba(182, 217, 140, .35);
+  color: #B6D98C;
+}
+.sb-item-icon { font-size: 18px; width: 24px; text-align: center; flex: none; }
+.sb-item-text { display: flex; flex-direction: column; min-width: 0; }
+.sb-item-kicker { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .55; }
+.sb-item-title { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Кнопка выхода */
+.sb-foot { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(242, 245, 236, .12); }
+.sb-logout {
+  width: 100%;
+  border: 1px solid rgba(242, 245, 236, .2);
+  background: transparent;
+  color: rgba(242, 245, 236, .7);
+  padding: 10px 14px; border-radius: 12px;
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all .18s;
+}
+.sb-logout:hover { background: rgba(212, 106, 106, .2); border-color: rgba(212, 106, 106, .5); color: #f3c9c9; }
+
+/* Бургер (скрыт на десктопе) */
+.sb-burger {
+  display: none;
+  position: fixed; top: 14px; left: 14px; z-index: 200;
+  width: 42px; height: 42px; border-radius: 12px;
+  border: 1px solid rgba(31, 58, 18, .2);
+  background: #fff; cursor: pointer;
+  flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  box-shadow: 0 4px 12px rgba(31, 58, 18, .12);
+}
+.sb-burger span {
+  display: block; width: 20px; height: 2px; background: #1F3A12; border-radius: 2px;
+  transition: all .25s;
+}
+.sb-burger.open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.sb-burger.open span:nth-child(2) { opacity: 0; }
+.sb-burger.open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+/* Затемнение на мобильных */
+.sb-scrim {
+  display: none;
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(22, 40, 15, .5); backdrop-filter: blur(3px);
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+}
+.sb-scrim.show { opacity: 1; pointer-events: auto; }
+
+/* === АДАПТИВ: мобильные === */
+@media (max-width: 768px) {
+  .sb {
+    transform: translateX(-100%);
+    transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+    width: 280px;
+  }
+  .sb.open { transform: none; }
+  .sb-burger { display: flex; }
+  .sb-scrim { display: block; }
+}
+
+/* === СДВИГ ОСНОВНОГО КОНТЕНТА НА ДЕСКТОПЕ === */
+@media (min-width: 769px) {
+  .dashboard { padding-left: 260px; }
+  .topbar { left: 260px; }
+}
