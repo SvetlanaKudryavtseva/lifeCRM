@@ -112,14 +112,6 @@ export function renderSidebar() {
   els.scrim.addEventListener('click', closeMobileMenu)
 }
 
-function closeMobileMenu() {
-  els.sb.classList.remove('open')
-  els.scrim.classList.remove('show')
-}
-
-export function updateSidebarUser(name) {
-  // можно добавить имя пользователя в сайдбар позже
-}
 
 // === ПЛАВНЫЙ СКРОЛЛ К РАЗДЕЛУ ===
 function scrollToSection(id) {
