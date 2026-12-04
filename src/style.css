@@ -113,22 +113,30 @@ button { font-family: inherit; }
   flex-direction: column;
   /* Сдвиг на десктопе задаётся в sidebar.css */
 }
+/* === ВЕРХНЯЯ ПАНЕЛЬ С ПОИСКОМ === */
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
+  position: sticky; top: 0; z-index: 50;
   padding: 14px 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  background: rgba(232, 235, 228, .82);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: rgba(232, 235, 228, .85);
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
-  /* Сдвиг на десктопе задаётся в sidebar.css */
+  border-bottom: 1px solid rgba(31, 58, 18, .1);
 }
-
+.topbar-search {
+  display: flex; align-items: center; gap: 10px;
+  flex: 1; max-width: 500px;
+  background: #fff; border: 1px solid rgba(31, 58, 18, .12);
+  border-radius: 12px; padding: 9px 14px;
+}
+.topbar-search input {
+  border: none; background: transparent; outline: none;
+  font-family: inherit; font-size: 14px; color: #1F3A12; width: 100%;
+}
+.topbar-search input::placeholder { color: #5A6B55; }
+.topbar-date {
+  font-family: 'Caveat', cursive; font-size: 18px; color: #3A5A32;
+  text-transform: lowercase;
+}
 .content {
   padding: 26px 36px 60px;
   flex: 1;
@@ -146,13 +154,30 @@ button { font-family: inherit; }
 .topbar-right { display: flex; align-items: center; gap: 14px; }
 .cloud-status { font-size: 13px; color: var(--ink-soft); font-weight: 600; }
 .content { padding: 26px 36px 60px; flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; }
-.greet-block { margin-bottom: 26px; }
-.greet-sub { font-family: 'Caveat', cursive; font-size: 30px; color: var(--green); font-style: italic; margin-bottom: -6px; }
+/* === ПРИВЕТСТВИЕ === */
+.greet-block { margin-bottom: 24px; }
+.greet-sub {
+  font-family: 'Caveat', cursive; font-size: 28px; color: #6a9b5a; font-style: italic;
+}
 .greet-title {
-  font-family: 'Cormorant Garamond', serif; font-size: clamp(34px, 6vw, 56px);
-  font-weight: 600; line-height: 1; letter-spacing: -1px; text-transform: uppercase;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 600; color: #1F3A12; line-height: 1.1;
+  margin: 4px 0 0;
+}
+/* === СВОДКА ДНЯ (заготовка для Этапа 2) === */
+.day-summary {
+  font-size: 14px; color: #3A5A32; line-height: 1.6;
+  margin-bottom: 24px; padding: 14px 18px;
+  background: rgba(182, 217, 140, .15);
+  border-radius: 14px; border-left: 3px solid #B6D98C;
 }
 
+.content { padding: 28px 32px 60px; max-width: 1200px; }
+@media (max-width: 768px) {
+  .content { padding: 20px 16px 48px; }
+  .topbar { padding: 12px 16px 12px 64px; }
+}
 .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
 .card-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
 .card-title { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 600; color: #fff; }
