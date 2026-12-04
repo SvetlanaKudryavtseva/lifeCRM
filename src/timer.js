@@ -11,7 +11,7 @@
 import { state, saveState, defaultState, setCurrentUserId, dateKey } from './state.js'
 import { musicStart, musicPause, musicResume, musicStop, musicSetTimerActive } from './music.js'
 
-// === СОСТОЯНИЕ ТАЙМЕРА ===
+// === СОСТОЯНИЕ ТАЙМЕРА (с защитой от фоновых вкладок) ===
 // Всё живёт в модуле (не в state), потому что это "мгновенные" данные
 // текущей сессии: они не сохраняются в облако, в облако уходит только
 // уже заработанное время (см. bankSeconds / bankElapsed).
@@ -21,6 +21,13 @@ let remainingSeconds = 0   // сколько секунд осталось до 
 let savedSeconds = 0       // сколько секунд этой сессии УЖЕ записано в статистику
 let running = false        // таймер запущен (идёт или на паузе)
 let paused = false         // таймер именно на паузе
+
+// 🔑 Ключевые метки реального времени
+let sessionEndTime = null   // timestamp, когда сессия должна закончиться
+let pauseTimestamp = null   // timestamp, когда была поставлена пауза
+
+
+
 
 // === ПРИВОДИМ ДАННЫЕ К СЕКУНДАМ (защита от старого формата) ===
 // Раньше время хранилось в минутах (todayMinutes / weeklyMinutes).
@@ -206,6 +213,10 @@ export function startTimer(mins) {
   running = true
   paused = false
 
+  // 🔑 Запоминаем момент окончания по реальному времени
+  sessionEndTime = Date.now() + totalSeconds * 1000
+  pauseTimestamp = null
+
   updateDisplay()
   updatePauseButton()
   intervalId = setInterval(tick, 1000)   // тик раз в секунду
@@ -216,7 +227,19 @@ export function startTimer(mins) {
 
 // Один тик отсчёта (вызывается setInterval'ом)
 function tick() {
-  remainingSeconds--
+  if (!sessionEndTime) return
+
+  const now = Date.now()
+  const realRemaining = Math.max(0, Math.round((sessionEndTime - now) / 1000))
+
+  // Если реальное время сильно отличается от отображаемого (>2 сек) — корректируем
+  if (Math.abs(realRemaining - remainingSeconds) > 2) {
+    remainingSeconds = realRemaining
+    console.log(`⏱ Синхронизация: отображалось ${remainingSeconds}, реально ${realRemaining}`)
+  } else {
+    remainingSeconds--
+  }
+
   updateDisplay()
   if (remainingSeconds <= 0) completeTimer()   // время вышло — завершаем
 }
@@ -229,8 +252,15 @@ export function togglePause() {
   if (paused) {
     clearInterval(intervalId)  // останавливаем отсчёт
     bankElapsed()              // фиксируем заработанные секунды
+    pauseTimestamp = Date.now()  // 🔑 запоминаем, когда остановили
     musicPause()               // музыка затихает вместе с таймером
   } else {
+    // 🔑 Сдвигаем время окончания на длительность паузы
+    if (pauseTimestamp && sessionEndTime) {
+      const pauseDuration = Date.now() - pauseTimestamp
+      sessionEndTime += pauseDuration
+    }
+    pauseTimestamp = null
     intervalId = setInterval(tick, 1000)  // продолжаем с того же места
     musicResume()                         // музыка возвращается
   }
@@ -250,6 +280,8 @@ export function stopTimer() {
   totalSeconds = 0
   remainingSeconds = 0
   savedSeconds = 0
+  sessionEndTime = null
+  pauseTimestamp = null
 
   updateDisplay()
   updatePauseButton()
@@ -271,6 +303,8 @@ function completeTimer() {
   totalSeconds = 0
   remainingSeconds = 0
   savedSeconds = 0
+  sessionEndTime = null
+  pauseTimestamp = null
 
   updateDisplay()
   updatePauseButton()
