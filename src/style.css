@@ -381,3 +381,29 @@ input[type="range"]:disabled { opacity: .4; cursor: not-allowed; }
   body::before, .disc .spin, .chip.live .dot, .track.current.playing .eq i { animation: none !important; }
   * { transition-duration: .01ms !important; }
 }
+/* === КНОПКА ЗАПУСКА ИГРЫ "ПЕРЕЗАГРУЗИ ГОЛОВУ" === */
+.wd-launch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 12px 24px;
+  background: #1F3A12;
+  color: #B6D98C;
+  border: none;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s;
+  box-shadow: 0 4px 14px rgba(31, 58, 18, .2);
+}
+.wd-launch-btn:hover {
+  background: #3A5A32;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(31, 58, 18, .3);
+}
+.wd-launch-icon {
+  font-size: 18px;
+}

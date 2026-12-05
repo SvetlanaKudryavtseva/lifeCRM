@@ -1,0 +1,20 @@
+{
+  "pack": 3,
+  "topics": [
+    {
+      "id": "food-packaging",
+      "title": "Food and Packaging",
+      "titleRu": "Еда и упаковка",
+      "words": [
+        { "word": "a packet of biscuits", "focus": "packet", "trans": "пачка печенья", "emoji": "🍪", "example": "Mum puts a packet of biscuits in the trolley.", "exampleRu": "Мама кладёт пачку печенья в тележку." },
+        { "word": "a bar of chocolate", "focus": "bar", "trans": "плитка шоколада", "emoji": "🍫", "example": "I share a bar of chocolate with my friend after training.", "exampleRu": "Я делю плитку шоколада с другом после тренировки." },
+        { "word": "a kilo of potatoes", "focus": "kilo", "trans": "килограмм картошки", "emoji": "🥔", "example": "A kilo of potatoes is enough for a big family dinner.", "exampleRu": "Килограмма картошки хватает на большой семейный ужин." },
+        { "word": "a loaf of bread", "focus": "loaf", "trans": "буханка хлеба", "emoji": "🍞", "example": "Dad buys a loaf of bread every morning.", "exampleRu": "Папа покупает буханку хлеба каждое утро." },
+        { "word": "a jar of jam", "focus": "jar", "trans": "банка варенья", "emoji": "🍓", "example": "Grandma opens a jar of jam for our evening tea.", "exampleRu": "Бабушка открывает банку варенья к нашему вечернему чаю." },
+        { "word": "a carton of milk", "focus": "carton", "trans": "пакет молока", "emoji": "🥛", "example": "There is a carton of milk in the fridge for breakfast.", "exampleRu": "В холодильнике есть пакет молока на завтрак." },
+        { "word": "a bottle of Coke", "focus": "bottle", "trans": "бутылка колы", "emoji": "🥤", "example": "A bottle of Coke is waiting in the fridge for the match.", "exampleRu": "Бутылка колы ждёт в холодильнике к матчу." },
+        { "word": "a tin of beans", "focus": "tin", "trans": "банка фасоли", "emoji": "🥫", "example": "We heat a tin of beans when dinner must be quick.", "exampleRu": "Мы греем банку фасоли, когда ужин должен быть быстрым." }
+      ]
+    }
+  ]
+}

@@ -1,48 +1,46 @@
 // ============================================================
-//  sidebar.js — БОКОВАЯ ПАНЕЛЬ НАВИГАЦИИ
-//  Фиксированный сайдбар слева с логотипом, навигацией по
-//  разделам и кнопкой выхода. На мобильных превращается в
-//  верхнюю панель с бургер-меню.
+//  sidebar.js — светлый сайдбар кабинета (журнальный стиль)
+//  «Перезагрузи голову» открывает игру, «Английский язык» —
+//  раздел с темами и импортом слов.
 // ============================================================
 
 import { logout } from './supabase.js'
-import { state } from './state.js'
+import { state, dateKey } from './state.js'
+import { showWords } from './words.js'
+import { mistakeCount } from './words-store.js'
 import './sidebar.css'
 
-// === СПИСОК РАЗДЕЛОВ ===
-// id — совпадает с id контейнера модуля (например, 'timer-container')
-// icon — эмодзи-иконка
-// title — название в сайдбаре
-// kicker — маленький номер/подпись (как "02 · Таймер фокуса")
-// Разделы сгруппированы 
-const SECTIONS = {
-  'ОБЩЕЕ': [
-    { id: 'words-container', icon: '🇬🇧', title: 'Перезагрузи голову' }
-    { id: 'home',          icon: '🏠', title: 'Главная' },
-    { id: 'schedule-container', icon: '📅', title: 'Неделя и задачи' },
-    { id: 'habits-container',   icon: '✓',  title: 'Привычки' }
-  ],
-  'ПРОЕКТЫ': [
-    { id: 'focus-container',    icon: '⏱', title: 'Таймер фокуса' },
-    { id: 'music-container',    icon: '🎵', title: 'Музыка' },
-    { id: 'seonik-container',   icon: '👦', title: 'Seonik' }
-  ]
-}
-
-let root = null
-let els = {}
-let activeId = null
-
-// === РЕНДЕР САЙДБАРА ===
-
-// Подсчёт бейджей (задачи на сегодня + слова в словаре)
-function countBadge(sectionId) {
-  if (sectionId === 'schedule-container') {
-    const today = new Date().toDateString()
-    return (state.schedule?.tasks || []).filter(t => t.date === today && !t.done).length || null
+const GROUPS = [
+  {
+    title: 'ОБЩЕЕ',
+    items: [
+      { id: 'words', icon: '🇬🇧', title: 'Перезагрузи голову', action: 'words' },
+      { id: 'home', icon: '🏠', title: 'Главная', action: 'top' },
+      { id: 'schedule-container', icon: '📅', title: 'Неделя и задачи' },
+      { id: 'habits-container', icon: '✓', title: 'Привычки' }
+    ]
+  },
+  {
+    title: 'ПРОЕКТЫ',
+    items: [
+      { id: 'timer-container', icon: '⏱', title: 'Таймер фокуса' },
+      { id: 'music-container', icon: '🎵', title: 'Музыка' },
+      { id: 'seonik-container', icon: '👦', title: 'Seonik' },
+      { id: 'english-container', icon: '📚', title: 'Английский язык' }
+    ]
   }
-  if (sectionId === 'focus-container') {
-    return Object.values(state.language?.dictionary || {}).length || null
+]
+
+let root = null, els = {}, activeId = 'home', observer = null
+
+function badge(id) {
+  if (id === 'schedule-container') {
+    const t = dateKey(new Date())
+    return (state.schedule?.tasks || []).filter(x => x.date === t && !x.done).length || null
+  }
+  if (id === 'english-container') {
+    const n = mistakeCount('self') + mistakeCount('svyat')
+    return n || null
   }
   return null
 }
@@ -50,118 +48,61 @@ function countBadge(sectionId) {
 export function renderSidebar() {
   root = document.getElementById('sidebar-container')
   if (!root) return
-
   root.innerHTML = `
     <aside class="sb" id="sb">
-      <div class="sb-head">
-        <div class="sb-logo">sveta<span>*</span></div>
-      </div>
-
-      ${Object.entries(SECTIONS).map(([groupName, items]) => `
+      <div class="sb-head"><div class="sb-logo">sveta<span>*</span></div></div>
+      ${GROUPS.map(g => `
         <div class="sb-group">
-          <div class="sb-group-title">${groupName}</div>
-          ${items.map(s => {
-            const badge = countBadge(s.id)
-            return `
-              <a class="sb-item ${activeId === s.id ? 'active' : ''}" data-target="${s.id}">
-                <span class="sb-item-icon">${s.icon}</span>
-                <span class="sb-item-title">${s.title}</span>
-                ${badge ? `<span class="sb-item-badge">${badge}</span>` : ''}
-              </a>
-            `
+          <div class="sb-group-title">${g.title}</div>
+          ${g.items.map(s => {
+            const b = badge(s.id)
+            return `<a class="sb-item ${activeId === s.id ? 'active' : ''}" data-target="${s.id}" data-action="${s.action || ''}">
+              <span class="sb-item-icon">${s.icon}</span>
+              <span class="sb-item-title">${s.title}</span>
+              ${b ? `<span class="sb-item-badge">${b}</span>` : ''}
+            </a>`
           }).join('')}
-        </div>
-      `).join('')}
-
+        </div>`).join('')}
       <div class="sb-foot">
         <div>🟢 Всё сохранено в облаке,<br>доступно с любого устройства</div>
         <button class="sb-logout" id="sbLogout">Выйти</button>
       </div>
-
-      <button class="sb-burger" id="sbBurger" aria-label="Меню">
-        <span></span><span></span><span></span>
-      </button>
+      <button class="sb-burger" id="sbBurger" aria-label="Меню"><span></span><span></span><span></span></button>
     </aside>
-    <div class="sb-scrim" id="sbScrim"></div>
-  `
+    <div class="sb-scrim" id="sbScrim"></div>`
 
   els = {
     sb: root.querySelector('#sb'),
     burger: root.querySelector('#sbBurger'),
     scrim: root.querySelector('#sbScrim'),
-    logout: root.querySelector('#sbLogout'),
     items: root.querySelectorAll('.sb-item')
   }
 
-  els.items.forEach(item => {
-    item.addEventListener('click', () => {
-      const targetId = item.dataset.target
-      if (targetId === 'home') {
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-      } else {
-        const el = document.getElementById(targetId)
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
-      activeId = targetId
-      els.items.forEach(i => i.classList.toggle('active', i.dataset.target === targetId))
-      closeMobileMenu()
-    })
-  })
+  els.items.forEach(item => item.addEventListener('click', () => {
+    const action = item.dataset.action
+    const id = item.dataset.target
+    if (action === 'words') { closeMenu(); showWords(); return }
+    if (action === 'top') window.scrollTo({ top: 0, behavior: 'smooth' })
+    else document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setActive(id); closeMenu()
+  }))
 
-  els.logout.addEventListener('click', logout)
+  root.querySelector('#sbLogout').addEventListener('click', logout)
   els.burger.addEventListener('click', () => { els.sb.classList.add('open'); els.scrim.classList.add('show') })
-  els.scrim.addEventListener('click', closeMobileMenu)
+  els.scrim.addEventListener('click', closeMenu)
+
+  if (observer) observer.disconnect()
+  observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id) })
+  }, { rootMargin: '-40% 0px -55% 0px' })
+  GROUPS.forEach(g => g.items.forEach(s => {
+    if (!s.action) { const el = document.getElementById(s.id); if (el) observer.observe(el) }
+  }))
 }
 
-
-// === ПЛАВНЫЙ СКРОЛЛ К РАЗДЕЛУ ===
-function scrollToSection(id) {
-  const el = document.getElementById(id)
-  if (!el) return
-  // На десктопе учитываем отступ сайдбара
-  const offset = window.innerWidth < 768 ? 70 : 20
-  const top = el.getBoundingClientRect().top + window.scrollY - offset
-  window.scrollTo({ top, behavior: 'smooth' })
-}
-
-// === ПОДСВЕТКА АКТИВНОГО ПУНКТА ===
 function setActive(id) {
   activeId = id
-  els.items.forEach(item => {
-    item.classList.toggle('active', item.dataset.target === id)
-  })
+  els.items?.forEach(i => i.classList.toggle('active', i.dataset.target === id))
 }
-
-// === SCROLL SPY: следим за прокруткой и подсвечиваем нужный пункт ===
-function setupScrollSpy() {
-  const observer = new IntersectionObserver(
-    entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          setActive(entry.target.id)
-        }
-      })
-    },
-    { rootMargin: '-40% 0px -55% 0px', threshold: 0 }
-  )
-  SECTIONS.forEach(s => {
-    const el = document.getElementById(s.id)
-    if (el) observer.observe(el)
-  })
-}
-
-// === МОБИЛЬНОЕ МЕНЮ ===
-function toggleMobileMenu() {
-  els.sb.classList.toggle('open')
-  els.scrim.classList.toggle('show')
-}
-function closeMobileMenu() {
-  els.sb.classList.remove('open')
-  els.scrim.classList.remove('show')
-}
-
-// === ПУБЛИЧНЫЙ МЕТОД: обновить имя пользователя (после входа) ===
-export function updateSidebarUser(name) {
-  const nameEl = document.querySelector('.sb-user-name')
-  if (nameEl) nameEl.textContent = name
-}
+function closeMenu() { els.sb.classList.remove('open'); els.scrim.classList.remove('show') }
+export function updateSidebarUser() { /* имя живёт в приветствии кабинета */ }

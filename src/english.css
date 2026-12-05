@@ -1,0 +1,103 @@
+/* ============================================================
+   english.css — раздел кабинета «Английский язык»: темы и импорт
+   ============================================================ */
+
+.en-card {
+  position: relative;
+  background:
+    radial-gradient(60% 50% at 100% 0%, rgba(143, 184, 201, .16), transparent 60%),
+    radial-gradient(50% 45% at 0% 100%, rgba(182, 217, 140, .18), transparent 60%),
+    #FFFFFF;
+  border: 1px solid rgba(31, 58, 18, .12);
+  border-radius: 28px;
+  padding: 26px;
+  margin-bottom: 22px;
+  box-shadow: 0 4px 20px rgba(31, 58, 18, .06);
+}
+.en-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.en-titlewrap { display: flex; gap: 14px; align-items: center; }
+.en-badge {
+  width: 46px; height: 46px; border-radius: 16px; flex: none;
+  background: linear-gradient(140deg, #8FB8C9, #6a9fb5); color: #fff; font-size: 22px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 18px rgba(143, 184, 201, .45);
+}
+.en-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #5A6B55; }
+.en-title { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 600; color: #1F3A12; line-height: 1.1; margin: 0; }
+.en-dicts { display: flex; gap: 6px; background: #E8EBE4; padding: 4px; border-radius: 12px; }
+.en-dict { border: none; background: transparent; color: #5A6B55; padding: 8px 14px; border-radius: 10px; font: 700 13px 'Manrope', sans-serif; cursor: pointer; transition: all .16s; }
+.en-dict.active { background: #1F3A12; color: #B6D98C; }
+.en-sub { font-family: 'Caveat', cursive; font-size: 19px; color: #3A5A32; margin: 10px 0 18px; }
+
+.en-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 22px; }
+.en-topic { background: #F6F8F2; border: 1px solid rgba(31, 58, 18, .1); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.en-topic.open { grid-column: 1 / -1; border-color: #8FB8C9; box-shadow: 0 0 0 3px rgba(143, 184, 201, .18); }
+.en-topic.new { border-style: dashed; background: transparent; justify-content: center; }
+.en-topic-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.en-topic-title { font: 600 24px 'Cormorant Garamond', serif; color: #1F3A12; }
+.en-topic-ru { font: italic 400 14px 'Cormorant Garamond', serif; color: #5A6B55; }
+.en-topic-meta { font: 700 11px 'Manrope', sans-serif; letter-spacing: .5px; color: #5A6B55; text-transform: uppercase; }
+.en-topic-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.en-rename { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.en-btn {
+  border: 1px solid rgba(31, 58, 18, .18); background: #fff; color: #1F3A12;
+  padding: 8px 14px; border-radius: 10px; font: 700 13px 'Manrope', sans-serif; cursor: pointer; transition: all .15s;
+}
+.en-btn:hover { background: #E8EBE4; }
+.en-btn.primary { background: #1F3A12; color: #B6D98C; border-color: #1F3A12; }
+.en-btn.primary:hover { background: #3A5A32; }
+.en-btn.primary:disabled { opacity: .45; cursor: not-allowed; }
+.en-btn.warn { background: rgba(232, 184, 75, .2); border-color: #E8B84B; color: #7a5a12; }
+.en-btn.icon { padding: 6px 10px; }
+.en-btn.icon.danger { color: #D46A6A; }
+.en-btn.icon.danger:hover { background: rgba(212, 106, 106, .14); }
+
+.en-words { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3A5A32 #DDE3D6; }
+.en-words::-webkit-scrollbar { width: 8px; }
+.en-words::-webkit-scrollbar-track { background: #DDE3D6; border-radius: 8px; }
+.en-words::-webkit-scrollbar-thumb { background: #3A5A32; border-radius: 8px; }
+.en-word { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid rgba(31, 58, 18, .08); border-radius: 12px; padding: 10px 12px; }
+.en-word-emoji { font-size: 20px; flex: none; }
+.en-word-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.en-word-title { font: 700 14px 'Manrope', sans-serif; color: #1F3A12; }
+.en-word-trans { font: 500 13px 'Manrope', sans-serif; color: #5A6B55; }
+.en-word-ex { font: italic 400 13px 'Cormorant Garamond', serif; color: #6a7b64; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.en-word.editing { display: block; border-color: #C98FD3; box-shadow: 0 0 0 3px rgba(201, 143, 211, .18); }
+.en-edit { display: flex; flex-direction: column; gap: 6px; }
+.en-edit-actions { display: flex; gap: 6px; }
+.en-empty { padding: 18px; text-align: center; color: #5A6B55; font: 500 13px 'Manrope', sans-serif; }
+
+.en-import { background: #F6F8F2; border: 1px dashed rgba(31, 58, 18, .25); border-radius: 18px; padding: 18px; margin-bottom: 18px; }
+.en-import-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.en-admin-sub { font: 800 11px 'Manrope', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; color: #5A6B55; margin-bottom: 8px; }
+.en-select { border: 1px solid rgba(31, 58, 18, .18); background: #fff; border-radius: 10px; padding: 8px 12px; font: 600 13px 'Manrope', sans-serif; color: #1F3A12; cursor: pointer; }
+.en-drop { border: 2px dashed rgba(143, 184, 201, .6); border-radius: 14px; padding: 10px; transition: all .15s; background: #fff; }
+.en-drop.over { border-color: #6a9b5a; background: rgba(182, 217, 140, .18); }
+.en-textarea { width: 100%; min-height: 110px; border: none; outline: none; resize: vertical; font: 500 13px/1.5 'Manrope', sans-serif; color: #1F3A12; background: transparent; }
+.en-drop-row { display: flex; gap: 8px; margin-top: 8px; }
+.en-preview { margin-top: 12px; }
+.en-preview-empty { font: italic 400 14px 'Cormorant Garamond', serif; color: #5A6B55; }
+.en-preview-meta { font: 600 12px 'Manrope', sans-serif; color: #5A6B55; margin-bottom: 8px; }
+.en-table { width: 100%; border-collapse: collapse; font: 500 12px 'Manrope', sans-serif; }
+.en-table th { text-align: left; font: 800 10px 'Manrope', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #5A6B55; padding: 6px 8px; border-bottom: 1px solid rgba(31, 58, 18, .15); }
+.en-table td { padding: 6px 8px; border-bottom: 1px solid rgba(31, 58, 18, .07); color: #1F3A12; vertical-align: top; }
+.en-table td.ex { color: #6a7b64; font-style: italic; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.en-table tr.bad td { background: rgba(212, 106, 106, .1); color: #a33f3f; }
+.en-preview-more { font: 600 12px 'Manrope', sans-serif; color: #5A6B55; margin-top: 6px; }
+.en-import-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+.en-manual { background: #fff; border: 1px solid rgba(31, 58, 18, .1); border-radius: 18px; padding: 18px; }
+.en-manual-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.en-input { flex: 1; min-width: 120px; border: 1px solid rgba(31, 58, 18, .18); background: #fff; border-radius: 10px; padding: 10px 12px; font: 500 13px 'Manrope', sans-serif; color: #1F3A12; outline: none; transition: border-color .15s, box-shadow .15s; }
+.en-input:focus { border-color: #8FB8C9; box-shadow: 0 0 0 3px rgba(143, 184, 201, .25); }
+.en-input.dup { border-color: #D46A6A; animation: en-shake .35s; }
+@keyframes en-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.en-emoji { flex: 0 0 64px; min-width: 64px; text-align: center; }
+.en-undo { margin-top: 14px; background: rgba(232, 184, 75, .18); border: 1px dashed #E8B84B; border-radius: 12px; padding: 10px 14px; font: 600 13px 'Manrope', sans-serif; color: #7a5a12; display: flex; gap: 10px; align-items: center; }
+.en-undo button { border: none; background: #E8B84B; color: #16280F; font: 700 12px 'Manrope', sans-serif; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+
+@media (max-width: 700px) {
+  .en-card { padding: 18px; }
+  .en-topics { grid-template-columns: 1fr; }
+}

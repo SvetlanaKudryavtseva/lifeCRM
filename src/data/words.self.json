@@ -1,0 +1,28 @@
+{
+  "pack": 3,
+  "topics": [
+    {
+      "id": "phrasal-verbs",
+      "title": "Phrasal Verbs",
+      "titleRu": "Фразовые глаголы",
+      "words": [
+        { "word": "run into", "trans": "случайно встретить", "example": "You never know whom you will run into at the animal shelter.", "exampleRu": "Никогда не знаешь, кого случайно встретишь в приюте для животных.", "emoji": "📖" },
+        { "word": "in light of", "trans": "в свете, с учётом", "example": "In light of the new schedule, we moved the training to Saturday.", "exampleRu": "В свете нового расписания мы перенесли тренировку на субботу.", "emoji": "📖" },
+        { "word": "keep up with", "trans": "успевать за, не отставать", "example": "It is hard to keep up with a ten-year-old who plays football every day.", "exampleRu": "Трудно успевать за десятилеткой, который каждый день играет в футбол.", "emoji": "📖" },
+        { "word": "figure out", "trans": "разобраться, понять", "example": "Let me figure out why the timer stops in a background tab.", "exampleRu": "Дай мне разобраться, почему таймер останавливается в фоновой вкладке.", "emoji": "📖" },
+        { "word": "carry out", "trans": "выполнять, проводить", "example": "Volunteers carry out the feeding routine every single morning.", "exampleRu": "Волонтёры выполняют ритуал кормления каждое утро.", "emoji": "📖" },
+        { "word": "look forward to", "trans": "с нетерпением ждать", "example": "I look forward to our evening reading ritual before bed.", "exampleRu": "Я с нетерпением жду нашего вечернего ритуала чтения перед сном.", "emoji": "📖" },
+        { "word": "put off", "trans": "откладывать", "example": "Never put off a small habit until tomorrow.", "exampleRu": "Никогда не откладывай маленькую привычку на завтра.", "emoji": "📖" },
+        { "word": "come up with", "trans": "придумать", "example": "Can you come up with a rhyme for this capital city?", "exampleRu": "Можешь придумать рифму к этой столице?", "emoji": "📖" },
+        { "word": "take over", "trans": "брать на себя", "example": "The coach will take over the training after lunch.", "exampleRu": "Тренер возьмёт тренировку на себя после обеда.", "emoji": "📖" },
+        { "word": "point out", "trans": "указывать, отмечать", "example": "The director asked me to point out the risks in the report.", "exampleRu": "Директор попросила меня указать на риски в отчёте.", "emoji": "📖" },
+        { "word": "deal with", "trans": "иметь дело с, решать", "example": "I deal with two universities and their paperwork in one week.", "exampleRu": "Я имею дело с двумя университетами и их бумагами за одну неделю.", "emoji": "📖" },
+        { "word": "rely on", "trans": "полагаться на", "example": "You can rely on a micro-habit done a little every day.", "exampleRu": "Можно полагаться на микропривычку, которую делаешь понемногу каждый день.", "emoji": "📖" },
+        { "word": "bring up", "trans": "поднимать (вопрос)", "example": "Do not bring up the budget at the end of the meeting.", "exampleRu": "Не поднимай вопрос бюджета в конце собрания.", "emoji": "📖" },
+        { "word": "set up", "trans": "настраивать, учреждать", "example": "We set up the deploy pipeline in one quiet evening.", "exampleRu": "Мы настроили конвейер деплоя за один тихий вечер.", "emoji": "📖" },
+        { "word": "give up", "trans": "сдаваться, бросать", "example": "It is too early to give up on this project.", "exampleRu": "Слишком рано бросать этот проект.", "emoji": "📖" },
+        { "word": "break down", "trans": "ломаться; разбирать по частям", "example": "Let us break down the task into thirty-minute pieces.", "exampleRu": "Давай разобьём задачу на тридцатиминутные кусочки.", "emoji": "📖" }
+      ]
+    }
+  ]
+}

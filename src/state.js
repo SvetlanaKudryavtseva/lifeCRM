@@ -110,7 +110,7 @@ export const defaultState = {
     lastPlayed: null,       // дата последней игры 'YYYY-MM-DD'
     bestSeconds: null,      // лучший результат (среднее время на слово)
     totalGames: 0           // всего сыграно игр
-  }
+  },
   health: { cycleStart: '', water: 0, lastWaterDate: '' },
   shelter: { logs: [] },
   knit: { projects: [] },
