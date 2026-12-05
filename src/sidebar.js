@@ -17,6 +17,7 @@ import './sidebar.css'
 // Разделы сгруппированы 
 const SECTIONS = {
   'ОБЩЕЕ': [
+    { id: 'words-container', icon: '🇬🇧', title: 'Перезагрузи голову' }
     { id: 'home',          icon: '🏠', title: 'Главная' },
     { id: 'schedule-container', icon: '📅', title: 'Неделя и задачи' },
     { id: 'habits-container',   icon: '✓',  title: 'Привычки' }

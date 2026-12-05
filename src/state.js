@@ -104,6 +104,13 @@ export const defaultState = {
   },
   habits: buildSeedHabits(),
   language: { dictionary: [{ word: 'persistent', trans: 'настойчивый', emoji: '🧗‍♀️' }, { word: 'mechatronics', trans: 'мехатроника', emoji: '🤖' }] },
+    // Статистика игры "Перезагрузи голову"
+  wordsGame: {
+    streak: 0,              // дней подряд с игрой
+    lastPlayed: null,       // дата последней игры 'YYYY-MM-DD'
+    bestSeconds: null,      // лучший результат (среднее время на слово)
+    totalGames: 0           // всего сыграно игр
+  }
   health: { cycleStart: '', water: 0, lastWaterDate: '' },
   shelter: { logs: [] },
   knit: { projects: [] },

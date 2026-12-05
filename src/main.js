@@ -6,6 +6,7 @@ import { renderMusic } from './music.js'
 import { renderHabits } from './habits.js'
 import { renderSchedule } from './schedule.js'
 import { renderSeonik } from './seonik.js'
+import { renderWords } from './words.js'
 import './style.css'
 
 let loadedUserId = null
@@ -43,6 +44,7 @@ function showDashboard() {
   const app = document.getElementById('app')
   app.innerHTML = `
     <div class="dashboard">
+      <div id="words-container"></div>
       <div id="sidebar-container"></div>
 
       <header class="topbar">
@@ -52,7 +54,7 @@ function showDashboard() {
         </div>
         <div class="topbar-date" id="topbarDate"></div>
       </header>
-
+    
       <main class="content">
         <div class="greet-block">
           <div class="greet-sub" id="greetSub">привет</div>
@@ -69,7 +71,7 @@ function showDashboard() {
         <div id="seonik-container"></div>
       </main>
     </div>`
-
+  renderWords()
   renderGreeting()
   renderTopbarDate()
   renderSidebar()
