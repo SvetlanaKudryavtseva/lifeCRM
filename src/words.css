@@ -1,0 +1,134 @@
+/* ============================================================
+   words.css — ИГРА "ПЕРЕЗАГРУЗИ ГОЛОВУ"
+   ============================================================ */
+
+.wd-card {
+  background:
+    radial-gradient(60% 50% at 100% 0%, rgba(201, 143, 211, .08), transparent 60%),
+    radial-gradient(50% 40% at 0% 100%, rgba(182, 217, 140, .1), transparent 60%),
+    #F6F8F2;
+  border: 1px solid rgba(31, 58, 18, .1);
+  border-radius: 24px;
+  padding: 36px 32px;
+  margin-bottom: 22px;
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* === НАЧАЛЬНЫЙ ЭКРАН === */
+.wd-landing { text-align: center; width: 100%; max-width: 560px; }
+.wd-landing-top { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #5A6B55; text-transform: uppercase; margin-bottom: 28px; }
+.wd-landing-greet { margin-bottom: 20px; }
+.wd-fr { font-family: 'Caveat', cursive; font-size: 32px; color: #6a9b5a; font-style: italic; margin-bottom: 4px; }
+.wd-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(36px, 6vw, 64px); font-weight: 600; color: #1F3A12; line-height: 1; letter-spacing: -1px; }
+.wd-sub { font-size: 14px; color: #5A6B55; line-height: 1.6; margin-bottom: 24px; max-width: 420px; margin-left: auto; margin-right: auto; }
+
+.wd-modes { display: flex; gap: 8px; justify-content: center; margin-bottom: 28px; flex-wrap: wrap; }
+.wd-mode {
+  border: 1px solid rgba(31, 58, 18, .15); background: #fff; color: #5A6B55;
+  padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: default;
+  transition: all .16s;
+}
+.wd-mode.active { background: #1F3A12; color: #B6D98C; border-color: #1F3A12; }
+.wd-mode:disabled { opacity: .4; cursor: not-allowed; }
+
+.wd-stats { display: flex; gap: 28px; justify-content: center; margin-bottom: 28px; }
+.wd-stat { text-align: center; }
+.wd-stat-val { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 600; color: #1F3A12; line-height: 1; }
+.wd-stat-lab { font-size: 11px; color: #5A6B55; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+
+.wd-actions { display: flex; gap: 10px; justify-content: center; }
+.wd-btn {
+  border: 1px solid rgba(31, 58, 18, .18); background: #fff; color: #1F3A12;
+  padding: 11px 22px; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 700;
+  cursor: pointer; transition: all .16s;
+}
+.wd-btn:hover { background: #E8EBE4; transform: translateY(-1px); }
+.wd-btn.primary { background: #1F3A12; color: #B6D98C; border-color: #1F3A12; }
+.wd-btn.primary:hover { background: #3A5A32; }
+
+/* === ИГРА === */
+.wd-game { width: 100%; max-width: 640px; }
+.wd-game-top { display: flex; justify-content: space-between; font-size: 12px; color: #5A6B55; font-weight: 600; margin-bottom: 28px; }
+.wd-timer { font-family: 'Manrope', sans-serif; font-variant-numeric: tabular-nums; }
+.wd-game-prompt { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #C98FD3; text-align: center; margin-bottom: 12px; }
+.wd-game-word { font-family: 'Cormorant Garamond', serif; font-size: clamp(36px, 6vw, 56px); font-weight: 600; color: #1F3A12; text-align: center; margin-bottom: 32px; line-height: 1.1; }
+
+.wd-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.wd-option {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border: 1.5px solid rgba(31, 58, 18, .12);
+  padding: 14px 16px; border-radius: 14px;
+  font-family: inherit; font-size: 14px; color: #1F3A12; font-weight: 600;
+  cursor: pointer; transition: all .16s; text-align: left;
+}
+.wd-option:hover:not(:disabled) { border-color: #1F3A12; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(31, 58, 18, .08); }
+.wd-option-num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: rgba(31, 58, 18, .08); color: #5A6B55;
+  font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
+.wd-option.correct { background: rgba(182, 217, 140, .3); border-color: #B6D98C; }
+.wd-option.wrong { background: rgba(212, 106, 106, .15); border-color: #D46A6A; }
+.wd-game-hint { text-align: center; font-size: 12px; color: #5A6B55; font-style: italic; }
+
+/* === РЕЗУЛЬТАТ === */
+.wd-result { text-align: center; width: 100%; max-width: 560px; }
+.wd-result-emoji { font-size: 56px; margin-bottom: 8px; }
+.wd-result-title { font-family: 'Cormorant Garamond', serif; font-size: 42px; font-weight: 600; color: #1F3A12; margin-bottom: 24px; }
+.wd-result-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.wd-result-stat { background: #fff; border-radius: 14px; padding: 16px 8px; border: 1px solid rgba(31, 58, 18, .08); }
+.wd-result-val { font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 600; color: #1F3A12; }
+.wd-result-lab { font-size: 10px; color: #5A6B55; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+
+.wd-wrong { background: rgba(212, 106, 106, .08); border: 1px solid rgba(212, 106, 106, .2); border-radius: 14px; padding: 16px; margin-bottom: 20px; text-align: left; }
+.wd-wrong-title { font-size: 12px; font-weight: 800; color: #a33f3f; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+.wd-wrong-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; border-bottom: 1px solid rgba(212, 106, 106, .1); }
+.wd-wrong-item:last-child { border-bottom: none; }
+.wd-wrong-word { font-weight: 700; color: #1F3A12; }
+.wd-wrong-arrow { color: #5A6B55; }
+.wd-wrong-correct { color: #3A5A32; font-weight: 600; }
+.wd-wrong-chosen { color: #a33f3f; font-size: 12px; margin-left: auto; }
+.wd-perfect { background: rgba(182, 217, 140, .2); border-radius: 14px; padding: 16px; margin-bottom: 20px; color: #3A5A32; font-weight: 700; }
+
+.wd-result-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* === АДМИНКА === */
+.wd-admin { width: 100%; max-width: 640px; text-align: left; }
+.wd-admin-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.wd-admin-title { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 600; color: #1F3A12; margin: 0; }
+.wd-admin-sub { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #5A6B55; margin-bottom: 10px; }
+.wd-admin-row { display: flex; gap: 8px; }
+.wd-input {
+  flex: 1; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(31, 58, 18, .15);
+  background: #fff; font-family: inherit; font-size: 14px; color: #1F3A12; outline: none;
+}
+.wd-input:focus { border-color: #C98FD3; box-shadow: 0 0 0 3px rgba(201, 143, 211, .2); }
+.wd-textarea {
+  width: 100%; min-height: 120px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(31, 58, 18, .15);
+  background: #fff; font-family: inherit; font-size: 13px; color: #1F3A12; outline: none; resize: vertical;
+  margin-bottom: 10px;
+}
+.wd-textarea:focus { border-color: #C98FD3; box-shadow: 0 0 0 3px rgba(201, 143, 211, .2); }
+
+.wd-list { list-style: none; margin-top: 14px; max-height: 320px; overflow-y: auto; }
+.wd-list-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; background: #fff; border-radius: 10px; margin-bottom: 6px;
+  border: 1px solid rgba(31, 58, 18, .08);
+}
+.wd-list-word { font-weight: 700; color: #1F3A12; flex: 1; }
+.wd-list-trans { color: #5A6B55; flex: 2; }
+.wd-list-del { border: none; background: transparent; color: #D46A6A; font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.wd-list-del:hover { background: rgba(212, 106, 106, .1); }
+.wd-list-empty { padding: 20px; text-align: center; color: #5A6B55; font-size: 13px; }
+
+@media (max-width: 600px) {
+  .wd-card { padding: 24px 18px; }
+  .wd-options { grid-template-columns: 1fr; }
+  .wd-result-stats { grid-template-columns: repeat(2, 1fr); }
+  .wd-admin-row { flex-wrap: wrap; }
+}
