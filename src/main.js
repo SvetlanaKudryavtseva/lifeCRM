@@ -14,13 +14,13 @@ import { renderHabits } from './habits.js'
 import { renderSchedule } from './schedule.js'
 import { renderSeonik } from './seonik.js'
 import { renderEnglish } from './english.js'
+import { renderIdeas } from './ideas.js'
 import { renderSidebar, updateSidebarUser } from './sidebar.js'
 import { showWords, hideWords } from './words.js'
 import './style.css'
 
 let loadedUserId = null
 
-// === ИНДИКАТОР СИНХРОНИЗАЦИИ В ШАПКЕ ===
 const STATUS_TEXT = {
   cloud: '☁️ сохранено в облаке',
   local: '🟡 правки на устройстве',
@@ -88,10 +88,11 @@ function renderDaySummary() {
   const sn = state.seonik?.history?.[today] || { evening: 0, day: 0 }
   const focusMin = Math.round((state.focus?.todaySeconds || 0) / 60)
   const streak = state.language?.wordsGame?.streak || 0
+  const ideas = (state.ideas?.items || []).filter(i => i.status !== 'done').length
   el.innerHTML = `Сегодня ${new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}:
     в плане <b>${tasks.length}</b> задач${done ? `, закрыто <b>${done}</b>` : ''},
     с Сёником <b>${sn.evening + sn.day} мин</b>,
-    в фокусе <b>${focusMin} мин</b>${streak ? `, слова идут <b>${streak}</b> дней подряд` : ''}.`
+    в фокусе <b>${focusMin} мин</b>${streak ? `, слова идут <b>${streak}</b> дней подряд` : ''}${ideas ? `, идей в копилке <b>${ideas}</b>` : ''}.`
 }
 
 function showDashboard() {
@@ -120,6 +121,7 @@ function showDashboard() {
         <div id="schedule-container"></div>
         <div id="seonik-container"></div>
         <div id="english-container"></div>
+        <div id="ideas-container"></div>
       </main>
     </div>`
   renderGreeting()
@@ -132,12 +134,12 @@ function showDashboard() {
   renderSchedule()
   renderSeonik()
   renderEnglish()
+  renderIdeas()
   renderDaySummary()
   onStatus(paintStatus)
   document.getElementById('openWordsBtn').addEventListener('click', () => showWords())
 }
 
-// === АВТОРИЗАЦИЯ: онлайн — облако, офлайн — зеркало устройства ===
 async function handleAuth(session) {
   if (session) {
     if (loadedUserId === session.user.id) return
@@ -148,7 +150,7 @@ async function handleAuth(session) {
         await loadUserData(session.user.id)
         markCloudSaved()
       } catch {
-        hydrateFromMirror(session.user.id)   // сеть есть, но облако молчит — живём от копии
+        hydrateFromMirror(session.user.id)
       }
     } else {
       hydrateFromMirror(session.user.id)
@@ -168,7 +170,6 @@ async function handleAuth(session) {
 supabase.onAuthChange(session => { handleAuth(session) })
 supabase.getSession().then(session => { supabase.cleanAuthUrl?.(); handleAuth(session) })
 
-// === SERVICE WORKER: оболочка кабинета доступна без сети ===
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {})

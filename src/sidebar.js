@@ -1,7 +1,7 @@
 // ============================================================
 //  sidebar.js — светлый сайдбар кабинета (журнальный стиль)
 //  «Перезагрузи голову» открывает игру, «Английский язык» —
-//  раздел с темами и импортом слов.
+//  темы и импорт слов, «Идеи» — копилку мыслей и проектов.
 // ============================================================
 
 import { logout } from './supabase.js'
@@ -17,7 +17,8 @@ const GROUPS = [
       { id: 'words', icon: '🇬🇧', title: 'Перезагрузи голову', action: 'words' },
       { id: 'home', icon: '🏠', title: 'Главная', action: 'top' },
       { id: 'schedule-container', icon: '📅', title: 'Неделя и задачи' },
-      { id: 'habits-container', icon: '✓', title: 'Привычки' }
+      { id: 'habits-container', icon: '✓', title: 'Привычки' },
+      { id: 'ideas-container', icon: '💡', title: 'Идеи' }
     ]
   },
   {
@@ -40,6 +41,10 @@ function badge(id) {
   }
   if (id === 'english-container') {
     const n = mistakeCount('self') + mistakeCount('svyat')
+    return n || null
+  }
+  if (id === 'ideas-container') {
+    const n = (state.ideas?.items || []).filter(i => i.status !== 'done').length
     return n || null
   }
   return null
