@@ -1,13 +1,13 @@
 // ============================================================
 //  main.js — точка входа: авторизация → ворота-игра → кабинет
-//  Кабинет строится "под" оверлеем и открывается только
-//  после игры или по кнопке-домику на верхнем экране.
-//  Миграция словарей выполняется ДО первого рендера сайдбара.
+//  Офлайн: кабинет и игра стартуют от зеркала на устройстве,
+//  правки копятся локально и уходят в базу при появлении сети.
 // ============================================================
 
 import * as supabase from './supabase.js'
 import { loadUserData, state, setCurrentUserId, dateKey } from './state.js'
 import { ensureLanguage } from './words-store.js'
+import { initOffline, hydrateFromMirror, markCloudSaved, syncNow, onStatus } from './offline.js'
 import { renderTimer } from './timer.js'
 import { renderMusic } from './music.js'
 import { renderHabits } from './habits.js'
@@ -20,6 +20,21 @@ import './style.css'
 
 let loadedUserId = null
 
+// === ИНДИКАТОР СИНХРОНИЗАЦИИ В ШАПКЕ ===
+const STATUS_TEXT = {
+  cloud: '☁️ сохранено в облаке',
+  local: '🟡 правки на устройстве',
+  sync: '⏳ синхронизация…',
+  offline: '📴 офлайн · локально',
+  error: '⚠️ облако недоступно · локально'
+}
+function paintStatus(s) {
+  const chip = document.getElementById('syncChip')
+  if (!chip) return
+  chip.className = 'sync-chip ' + s
+  chip.textContent = STATUS_TEXT[s] || STATUS_TEXT.cloud
+}
+
 function showLoginScreen() {
   const app = document.getElementById('app')
   app.innerHTML = `
@@ -31,7 +46,7 @@ function showLoginScreen() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
           <span id="loginLabel">Войти через GitHub</span>
         </button>
-        <div class="login-hint" id="loginErr">Данные сохраняются в твоём личном облаке Supabase.<br>Безопасно и приватно.</div>
+        <div class="login-hint" id="loginErr">Данные сохраняются в твоём личном облаке Supabase.<br>Без сети кабинет работает от локальной копии.</div>
       </div>
     </div>`
   document.getElementById('loginBtn').addEventListener('click', async () => {
@@ -80,16 +95,17 @@ function renderDaySummary() {
 }
 
 function showDashboard() {
-  // миграция тем/слов/банка ошибок до любого рендера, который их читает
   ensureLanguage()
-
   const app = document.getElementById('app')
   app.innerHTML = `
     <div class="dashboard">
       <div id="sidebar-container"></div>
       <header class="topbar">
         <div class="topbar-search"><span>🔍</span><input type="text" placeholder="Поиск: слова, идеи, задачи, тренировки, проекты"></div>
-        <div class="topbar-date" id="topbarDate"></div>
+        <div class="topbar-right">
+          <div class="sync-chip" id="syncChip">☁️ сохранено в облаке</div>
+          <div class="topbar-date" id="topbarDate"></div>
+        </div>
       </header>
       <main class="content">
         <div class="greet-block">
@@ -117,18 +133,31 @@ function showDashboard() {
   renderSeonik()
   renderEnglish()
   renderDaySummary()
+  onStatus(paintStatus)
   document.getElementById('openWordsBtn').addEventListener('click', () => showWords())
 }
 
+// === АВТОРИЗАЦИЯ: онлайн — облако, офлайн — зеркало устройства ===
 async function handleAuth(session) {
   if (session) {
     if (loadedUserId === session.user.id) return
     loadedUserId = session.user.id
     setCurrentUserId(session.user.id)
-    await loadUserData(session.user.id)
+    if (navigator.onLine) {
+      try {
+        await loadUserData(session.user.id)
+        markCloudSaved()
+      } catch {
+        hydrateFromMirror(session.user.id)   // сеть есть, но облако молчит — живём от копии
+      }
+    } else {
+      hydrateFromMirror(session.user.id)
+    }
     supabase.cleanAuthUrl?.()
     showDashboard()
+    initOffline(session.user.id)
     showWords()
+    if (navigator.onLine) syncNow()
   } else {
     loadedUserId = null
     hideWords()
@@ -138,3 +167,10 @@ async function handleAuth(session) {
 
 supabase.onAuthChange(session => { handleAuth(session) })
 supabase.getSession().then(session => { supabase.cleanAuthUrl?.(); handleAuth(session) })
+
+// === SERVICE WORKER: оболочка кабинета доступна без сети ===
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {})
+  })
+}

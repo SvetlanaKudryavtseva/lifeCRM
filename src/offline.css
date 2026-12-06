@@ -1,0 +1,37 @@
+/* ============================================================
+   offline.css — индикатор синхронизации и офлайн-полоса
+   ============================================================ */
+
+.sync-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 999px;
+  font: 700 12px 'Manrope', sans-serif; letter-spacing: .3px;
+  border: 1px solid rgba(31, 58, 18, .16);
+  background: #fff; color: #3A5A32;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.sync-chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #6a9b5a; }
+.sync-chip.local { background: rgba(232, 184, 75, .18); border-color: #E8B84B; color: #7a5a12; }
+.sync-chip.local::before { background: #E8B84B; }
+.sync-chip.sync { background: rgba(143, 184, 201, .2); border-color: #8FB8C9; color: #2c5566; }
+.sync-chip.sync::before { background: #8FB8C9; animation: sync-pulse 1s infinite; }
+.sync-chip.offline, .sync-chip.error { background: rgba(212, 106, 106, .12); border-color: #D46A6A; color: #a33f3f; }
+.sync-chip.offline::before, .sync-chip.error::before { background: #D46A6A; }
+@keyframes sync-pulse { 50% { opacity: .35; } }
+
+.offline-banner {
+  position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px);
+  z-index: 1200; max-width: min(680px, calc(100vw - 32px));
+  background: #16280F; color: #B6D98C;
+  border: 1px solid rgba(182, 217, 140, .4);
+  border-radius: 14px; padding: 12px 18px;
+  font: 600 13px/1.5 'Manrope', sans-serif;
+  box-shadow: 0 12px 30px rgba(22, 40, 15, .35);
+  opacity: 0; pointer-events: none; transition: all .25s;
+}
+.offline-banner.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 768px) {
+  .sync-chip { font-size: 11px; padding: 6px 10px; }
+}
