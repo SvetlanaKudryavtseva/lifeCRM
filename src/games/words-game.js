@@ -1,8 +1,9 @@
 // ============================================================
 //  games/words-game.js — ИГРА 1 «WORD SPRINT»
-//  Слова на скорость: фаза REVIEW (ошибки прошлых раз) → тема.
-//  Режим Светланы: одна попытка; режим Свята: озвучка слова
-//  и бесконечные попытки с фразой поддержки до правильного ответа.
+//  Начальный экран прежнего вида: приветствие, заголовок,
+//  режимы и темы, банк повторения, статистика, «Начать».
+//  В бою: фаза REVIEW → тема; у Светланы одна попытка,
+//  у Свята озвучка и попытки до правильного ответа.
 // ============================================================
 
 import { state, saveState, dateKey } from '../state.js'
@@ -14,7 +15,59 @@ let nextTimeout = null
 const game = { dict: 'self', topicId: null, queue: [], i: 0, correct: 0, firstTry: 0, missed: [], times: [], options: [], start: 0, locked: false, attempts: 0, wrongPicks: [], token: 0, cleared: 0 }
 
 const todayKey = () => dateKey(new Date())
+function partOfDay() {
+  const h = new Date().getHours()
+  if (h >= 5 && h < 12) return { label: 'УТРО', fr: 'bonjour' }
+  if (h >= 12 && h < 18) return { label: 'ДЕНЬ', fr: 'bon après-midi' }
+  if (h >= 18 && h < 23) return { label: 'ВЕЧЕР', fr: 'bonsoir' }
+  return { label: 'НОЧЬ', fr: 'bonne nuit' }
+}
 
+// === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
+export function landing() {
+  store.ensureLanguage()
+  const p = partOfDay()
+  const d = store.mode()
+  const s = store.stats(d)
+  const t = store.topicById(d, store.activeTopicId(d))
+  const review = store.reviewQueue(d)
+  const date = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }).toUpperCase()
+  const greet = d === 'svyat' ? 'hello, Svyat!' : `${p.fr}, ${S.esc(state.user?.name || 'Света')}`
+  const html = `
+    <div class="gm-page">
+      <div class="gm-landing">
+        <div class="gm-meta"><span>(01) ${p.label} · WORD SPRINT</span><span>${date}</span></div>
+        <div class="gm-fr">${greet}</div>
+        <h2 class="gm-title">ПЕРЕЗАГРУЗИ<br>ГОЛОВУ</h2>
+        <p class="gm-sub">${d === 'svyat' ? 'Слушай слово, выбирай перевод и пробуй ещё, пока не попадёшь' : 'Английские слова на скорость — и кабинет откроется'}</p>
+        <div class="gm-modes">
+          ${store.DICTS.map(x => `<button class="gm-mode ${d === x.id ? 'active' : ''}" data-mode="${x.id}">🇬🇧 ${x.label}</button>`).join('')}
+        </div>
+        <div class="gm-topic-chips">
+          ${store.topics(d).map(x => `<button class="gm-topic ${x.id === t?.id ? 'active' : ''}" data-topic="${x.id}">${S.esc(x.title)}</button>`).join('')}
+        </div>
+        ${review.length ? `<div class="gm-review-note">🔁 В начале игры — <b>REVIEW</b>: ${review.length} слов${review.length === 1 ? 'о' : review.length < 5 ? 'а' : ''} с ошибками прошлых раз</div>` : '<div class="gm-review-note clean">Банк ошибок пуст — повторение не нужно 🌿</div>'}
+        <div class="gm-stats">
+          <div class="gm-stat"><div class="gm-stat-val">${s.streak || 0}</div><div class="gm-stat-lab">дней подряд</div></div>
+          <div class="gm-stat"><div class="gm-stat-val">${s.bestSeconds ? s.bestSeconds.toFixed(1).replace('.', ',') : '—'}</div><div class="gm-stat-lab">рекорд, сек</div></div>
+          <div class="gm-stat"><div class="gm-stat-val">${t ? t.words.length : 0}</div><div class="gm-stat-lab">слов в теме</div></div>
+        </div>
+        <button class="gm-start center" id="gmStart">Начать${t ? ': ' + S.esc(t.title) : ''}</button>
+        <button class="gm-admin-link" id="gmManage">📚 темы и слова — в кабинете</button>
+      </div>
+    </div>`
+  S.mount(html, root => {
+    root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { store.setMode(b.dataset.mode); S.beep('tap'); landing() }))
+    root.querySelectorAll('[data-topic]').forEach(b => b.addEventListener('click', () => { store.setActiveTopic(store.mode(), b.dataset.topic); S.beep('tap'); landing() }))
+    root.querySelector('#gmStart').addEventListener('click', () => { S.beep('tap'); start() })
+    root.querySelector('#gmManage').addEventListener('click', () => {
+      S.hide()
+      document.getElementById('english-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, e => { if (e.key === 'Enter') start() }, landing)
+}
+
+// === БОЙ ===
 export function start(preset = null) {
   store.ensureLanguage()
   S.ensureAudioMeta()
@@ -228,7 +281,7 @@ function renderResult() {
           </div>` : '<div class="gm-perfect">Ни одной ошибки — слова сидят крепко 🌟</div>'}
         <div class="gm-result-actions">
           <button class="gm-start" id="gmAgain">Ещё раз</button>
-          <button class="gm-ghost" id="gmHub">← к играм</button>
+          <button class="gm-ghost" id="gmHub">← начальный экран</button>
           <button class="gm-ghost" id="gmEnter">В кабинет →</button>
         </div>
       </div>

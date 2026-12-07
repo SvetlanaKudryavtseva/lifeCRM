@@ -1,8 +1,8 @@
 // ============================================================
 //  games/shell.js — ОБЩАЯ ОБОЛОЧКА ВСЕХ ИГР
-//  Полноэкранный оверлей, верхняя панель с домиком и звуком,
-//  синтез-сигналы, озвучка, фразы поддержки, утилиты.
-//  Каждая игра живёт в своём файле и монтируется сюда.
+//  Полноэкранный оверлей, верхняя панель: домик, кнопка Games
+//  с выпадающим списком игр (галочка = игра по умолчанию),
+//  звук, синтез-сигналы, озвучка, фразы поддержки, утилиты.
 // ============================================================
 
 import { state, saveState } from '../state.js'
@@ -16,6 +16,8 @@ let audioCtx = null
 let toast = null
 let toastTimer = null
 let lastPhrase = -1
+let menu = null          // реестр игр для выпадающего списка
+let menuOpen = false
 
 const RETRY_PHRASES = [
   { en: 'Try again!', ru: 'Попробуй ещё!' },
@@ -51,11 +53,83 @@ export function hide() {
   stopSpeech()
   keyFn = null
   rerenderFn = null
+  menuOpen = false
   if (overlay) { overlay.style.display = 'none'; overlay.innerHTML = '' }
   document.body.classList.remove('gm-lock')
 }
 export function setHubFn(fn) { hubFn = fn }
 export function hub() { hubFn?.() }
+
+// === РЕЕСТР ИГР ДЛЯ КНОПКИ GAMES ===
+export function setGamesMenu(registry) { menu = registry }
+
+function menuHtml() {
+  if (!menu) return ''
+  return `
+    <div class="gm-games-wrap">
+      <button class="gm-games-btn ${menuOpen ? 'open' : ''}" id="gmGames" aria-haspopup="true" aria-expanded="${menuOpen}">
+        <span class="gm-games-ico">🎮</span> Games <span class="gm-caret">▾</span>
+      </button>
+      <div class="gm-menu" id="gmMenu" ${menuOpen ? '' : 'hidden'} role="menu">
+        <div class="gm-menu-head">Выбери игру · галочка = открывается первой</div>
+        ${menu.items.map(g => `
+          <div class="gm-menu-row ${menu.current === g.id ? 'current' : ''}" data-pick="${g.id}" role="menuitem" tabindex="0">
+            <span class="gm-menu-ico">${g.icon}</span>
+            <div class="gm-menu-names">
+              <b>${esc(g.title)}</b>
+              <i>${esc(g.ru)}</i>
+            </div>
+            <label class="gm-menu-def" title="Открывать эту игру первой на начальном экране" data-stop="1">
+              <input type="checkbox" data-def="${g.id}" ${menu.defaultId === g.id ? 'checked' : ''}>
+              <span>дефолт</span>
+            </label>
+            <button class="gm-menu-play" data-play="${g.id}" title="Играть сразу" data-stop="1">▶</button>
+          </div>`).join('')}
+        <div class="gm-menu-foot">клик по строке — экран игры · ▶ — сразу в бой</div>
+      </div>
+    </div>`
+}
+
+function bindMenu(root) {
+  const btn = root.querySelector('#gmGames')
+  if (!btn) return
+  btn.addEventListener('click', e => {
+    e.stopPropagation()
+    menuOpen = !menuOpen
+    rerenderFn?.()
+  })
+  root.querySelectorAll('[data-pick]').forEach(row => {
+    const pick = () => { menuOpen = false; menu?.onPick?.(row.dataset.pick) }
+    row.addEventListener('click', e => {
+      if (e.target.closest('[data-stop]')) return
+      pick()
+    })
+    row.addEventListener('keydown', e => { if (e.key === 'Enter') pick() })
+  })
+  root.querySelectorAll('[data-def]').forEach(cb => cb.addEventListener('change', e => {
+    e.stopPropagation()
+    if (!e.target.checked) {
+      e.target.checked = true
+      toastMsg('Одна игра всегда остаётся стартовой — поставь галочку на другой')
+      return
+    }
+    menu?.onDefault?.(cb.dataset.def)
+    rerenderFn?.()
+  }))
+  root.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation()
+    menuOpen = false
+    menu?.onPlay?.(b.dataset.play)
+  }))
+}
+
+document.addEventListener('click', e => {
+  if (menuOpen && !e.target.closest('.gm-games-wrap')) { menuOpen = false; rerenderFn?.() }
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && menuOpen) { menuOpen = false; rerenderFn?.(); return }
+  if (overlay && overlay.style.display !== 'none' && keyFn) keyFn(e)
+})
 
 export function mount(html, bind, keys, rerender) {
   show()
@@ -71,6 +145,7 @@ export function mount(html, bind, keys, rerender) {
     stopSpeech()
     rerenderFn?.()
   })
+  bindMenu(overlay)
   bind?.(overlay)
   overlay.scrollTo(0, 0)
 }
@@ -79,10 +154,13 @@ function topbar() {
   const m = muted()
   return `
     <div class="gm-topbar">
-      <button class="gm-home" id="gmHome" title="Пропустить игру и войти в кабинет">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20Z"/><path d="M9 21.5V12h6v9.5"/></svg>
-        Кабинет Светы
-      </button>
+      <div class="gm-topbar-left">
+        <button class="gm-home" id="gmHome" title="Пропустить игру и войти в кабинет">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20Z"/><path d="M9 21.5V12h6v9.5"/></svg>
+          Кабинет Светы
+        </button>
+        ${menuHtml()}
+      </div>
       <div class="gm-topbar-right">
         <button class="gm-sound" id="gmSound" aria-pressed="${!m}" title="${m ? 'Включить звук' : 'Выключить звук'}">${m ? '🔇' : '🔊'}</button>
         <button class="gm-chip-btn" disabled>✳️ Общаться</button>
@@ -91,10 +169,6 @@ function topbar() {
       </div>
     </div>`
 }
-
-document.addEventListener('keydown', e => {
-  if (overlay && overlay.style.display !== 'none' && keyFn) keyFn(e)
-})
 
 // === ЗВУК ===
 export function beep(kind) {

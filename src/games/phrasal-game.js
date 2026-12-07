@@ -1,11 +1,9 @@
 // ============================================================
-//  games/phrasal-game.js — ИГРА 2 «PHRASAL COLLOCATIONS»
-//  Два шага на каждый фразовый глагол:
-//   ШАГ 1 — выбери существительное-партнёр (put off → issue).
-//           Ошибка не заканчивает выбор: пробуешь дальше.
-//   ШАГ 2 — выбери русский перевод глагола.
-//           Верно → переход к новому слову.
-//  Ошибки уходят в банк повторения, чистые раунды его лечат.
+//  games/phrasal-game.js — ИГРА 2 «PHRASAL PAIRS»
+//  Начальный экран в том же прежнем виде: приветствие,
+//  заголовок, схема пары, статистика и «Начать».
+//  В бою два шага: существительное-партнёр (ошибка не гасит
+//  выбор) → перевод глагола → новое слово.
 // ============================================================
 
 import { state, saveState, dateKey } from '../state.js'
@@ -16,6 +14,13 @@ import DATA from '../data/collocations.json'
 const PAIRS = DATA.pairs
 const NOUN_POOL = [...new Set([...PAIRS.map(p => p.noun), ...DATA.extraNouns])]
 const todayKey = () => dateKey(new Date())
+function partOfDay() {
+  const h = new Date().getHours()
+  if (h >= 5 && h < 12) return { label: 'УТРО', fr: 'bonjour' }
+  if (h >= 12 && h < 18) return { label: 'ДЕНЬ', fr: 'bon après-midi' }
+  if (h >= 18 && h < 23) return { label: 'ВЕЧЕР', fr: 'bonsoir' }
+  return { label: 'НОЧЬ', fr: 'bonne nuit' }
+}
 
 let tickTimer = null
 let nextTimeout = null
@@ -28,6 +33,43 @@ function ensureStats() {
 }
 export function stats() { ensureStats(); return state.language.phrasalGame }
 
+// === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
+export function landing() {
+  store.ensureLanguage()
+  const p = partOfDay()
+  const s = stats()
+  const bank = store.mistakeCount('self')
+  const date = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }).toUpperCase()
+  const html = `
+    <div class="gm-page">
+      <div class="gm-landing">
+        <div class="gm-meta"><span>(02) ${p.label} · PHRASAL PAIRS</span><span>${date}</span></div>
+        <div class="gm-fr">${p.fr}, ${S.esc(state.user?.name || 'Света')}</div>
+        <h2 class="gm-title">ПЕРЕЗАГРУЗИ<br>ГОЛОВУ</h2>
+        <p class="gm-sub">сначала существительное-партнёр, затем перевод глагола — и только потом новое слово</p>
+        <div class="gm-diagram">
+          <span class="gm-dia-verb">put off</span><span class="gm-dia-plus">+</span><span class="gm-dia-noun">issue</span><span class="gm-dia-arrow">→</span><span class="gm-dia-trans">откладывать</span>
+        </div>
+        ${bank ? `<div class="gm-review-note">🔁 ${bank} пар${bank === 1 ? 'а' : bank < 5 ? 'ы' : ''} с ошибками ждут в повторении WORD SPRINT</div>` : '<div class="gm-review-note clean">Банк ошибок пуст — пары идут с чистого листа 🌿</div>'}
+        <div class="gm-stats">
+          <div class="gm-stat"><div class="gm-stat-val">${s.streak || 0}</div><div class="gm-stat-lab">дней подряд</div></div>
+          <div class="gm-stat"><div class="gm-stat-val">${s.bestSeconds ? s.bestSeconds.toFixed(1).replace('.', ',') : '—'}</div><div class="gm-stat-lab">рекорд, сек</div></div>
+          <div class="gm-stat"><div class="gm-stat-val">${PAIRS.length}</div><div class="gm-stat-lab">пар в колоде</div></div>
+        </div>
+        <button class="gm-start center amber" id="gmStart">Начать: PHRASAL PAIRS</button>
+        <button class="gm-admin-link" id="gmManage">📚 фразовые глаголы — в кабинете</button>
+      </div>
+    </div>`
+  S.mount(html, root => {
+    root.querySelector('#gmStart').addEventListener('click', () => { S.beep('tap'); start() })
+    root.querySelector('#gmManage').addEventListener('click', () => {
+      S.hide()
+      document.getElementById('english-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, e => { if (e.key === 'Enter') start() }, landing)
+}
+
+// === БОЙ ===
 export function start() {
   store.ensureLanguage()
   S.ensureAudioMeta()
@@ -147,7 +189,6 @@ function answer(idx) {
     return
   }
 
-  // ошибка: вариант гаснет, выбор продолжается
   if (game.attempts === 0) {
     const entry = store.findWord('self', p.verb)?.entry || { word: p.verb, trans: p.trans }
     store.recordMiss('self', entry, 'phrasal-verbs')
@@ -226,7 +267,7 @@ function renderResult() {
           </div>` : '<div class="gm-perfect">Ни одной ошибки — пары сидят крепко 🌟</div>'}
         <div class="gm-result-actions">
           <button class="gm-start" id="gmAgain">Ещё раз</button>
-          <button class="gm-ghost" id="gmHub">← к играм</button>
+          <button class="gm-ghost" id="gmHub">← начальный экран</button>
           <button class="gm-ghost" id="gmEnter">В кабинет →</button>
         </div>
       </div>
