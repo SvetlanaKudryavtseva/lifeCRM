@@ -1,0 +1,22 @@
+{
+  "pack": 1,
+  "extraNouns": ["meeting", "decision", "password", "schedule", "budget", "recipe", "ticket", "ladder", "weather", "keyboard"],
+  "pairs": [
+    { "verb": "run into", "noun": "friend", "nounRu": "друга", "trans": "случайно встретить", "example": "I ran into an old friend at the animal shelter.", "exampleRu": "Я случайно встретила старого друга в приюте для животных." },
+    { "verb": "in light of", "noun": "evidence", "nounRu": "свидетельства", "trans": "в свете, с учётом", "example": "In light of new evidence, we changed the plan.", "exampleRu": "В свете новых свидетельств мы изменили план." },
+    { "verb": "keep up with", "noun": "news", "nounRu": "новости", "trans": "успевать за, не отставать", "example": "It is hard to keep up with the news during exams.", "exampleRu": "В сессию трудно успевать за новостями." },
+    { "verb": "figure out", "noun": "problem", "nounRu": "проблему", "trans": "разобраться, понять", "example": "Let me figure out the problem before the meeting.", "exampleRu": "Дай мне разобраться с проблемой до собрания." },
+    { "verb": "carry out", "noun": "plan", "nounRu": "план", "trans": "выполнять, проводить", "example": "Volunteers carry out the plan step by step.", "exampleRu": "Волонтёры выполняют план шаг за шагом." },
+    { "verb": "look forward to", "noun": "weekend", "nounRu": "выходные", "trans": "с нетерпением ждать", "example": "I look forward to the weekend with my son.", "exampleRu": "Я с нетерпением жду выходных с сыном." },
+    { "verb": "put off", "noun": "issue", "nounRu": "вопрос", "trans": "откладывать", "example": "Never put off the issue until tomorrow.", "exampleRu": "Никогда не откладывай вопрос на завтра." },
+    { "verb": "come up with", "noun": "idea", "nounRu": "идею", "trans": "придумать", "example": "Can you come up with a better idea?", "exampleRu": "Можешь придумать идею получше?" },
+    { "verb": "take over", "noun": "company", "nounRu": "компанию", "trans": "брать на себя", "example": "She will take over the company in May.", "exampleRu": "Она возьмёт компанию на себя в мае." },
+    { "verb": "point out", "noun": "mistake", "nounRu": "ошибку", "trans": "указывать, отмечать", "example": "The teacher pointed out the mistake gently.", "exampleRu": "Учитель мягко указал на ошибку." },
+    { "verb": "deal with", "noun": "complaint", "nounRu": "жалобу", "trans": "иметь дело с, решать", "example": "We deal with every complaint the same day.", "exampleRu": "Мы разбираем каждую жалобу в тот же день." },
+    { "verb": "rely on", "noun": "partner", "nounRu": "партнёра", "trans": "полагаться на", "example": "You can rely on your partner in a doubles match.", "exampleRu": "В парном матче можно полагаться на партнёра." },
+    { "verb": "bring up", "noun": "question", "nounRu": "вопрос", "trans": "поднимать (вопрос)", "example": "Do not bring up the question at the end of the meeting.", "exampleRu": "Не поднимай вопрос в конце собрания." },
+    { "verb": "set up", "noun": "system", "nounRu": "систему", "trans": "настраивать, учреждать", "example": "We set up the system in one quiet evening.", "exampleRu": "Мы настроили систему за один тихий вечер." },
+    { "verb": "give up", "noun": "habit", "nounRu": "привычку", "trans": "сдаваться, бросать", "example": "Never give up a good habit.", "exampleRu": "Никогда не бросай хорошую привычку." },
+    { "verb": "break down", "noun": "task", "nounRu": "задачу", "trans": "ломаться; разбирать по частям", "example": "Let us break down the task into small steps.", "exampleRu": "Давай разобьём задачу на маленькие шаги." }
+  ]
+}
