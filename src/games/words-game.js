@@ -1,20 +1,21 @@
 // ============================================================
 //  games/words-game.js — ИГРА 1 «WORD SPRINT»
-//  Начальный экран прежнего вида: приветствие, заголовок,
-//  режимы и темы, банк повторения, статистика, «Начать».
-//  В бою: фаза REVIEW → тема; у Светланы одна попытка,
-//  у Свята озвучка и попытки до правильного ответа.
+//  Начальный экран прежнего вида. В бою: REVIEW → тема.
+//  Всё время боя уходит в таймер фокуса, категория
+//  «Английский язык» — через focus-bridge, посекундно.
 // ============================================================
 
 import { state, saveState, dateKey } from '../state.js'
 import * as store from '../words-store.js'
 import * as S from './shell.js'
+import { beginPlay, endPlay, openFocusTimer, focusCategoryName } from './focus-bridge.js'
 
 let tickTimer = null
 let nextTimeout = null
 const game = { dict: 'self', topicId: null, queue: [], i: 0, correct: 0, firstTry: 0, missed: [], times: [], options: [], start: 0, locked: false, attempts: 0, wrongPicks: [], token: 0, cleared: 0 }
 
 const todayKey = () => dateKey(new Date())
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 function partOfDay() {
   const h = new Date().getHours()
   if (h >= 5 && h < 12) return { label: 'УТРО', fr: 'bonjour' }
@@ -23,7 +24,15 @@ function partOfDay() {
   return { label: 'НОЧЬ', fr: 'bonne nuit' }
 }
 
-// === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
+export function stop() {
+  clearInterval(tickTimer); tickTimer = null
+  clearTimeout(nextTimeout); nextTimeout = null
+  game.token++
+  game.locked = true
+  endPlay()
+}
+
+// === НАЧАЛЬНЫЙ ЭКРАН ===
 export function landing() {
   store.ensureLanguage()
   const p = partOfDay()
@@ -53,6 +62,7 @@ export function landing() {
           <div class="gm-stat"><div class="gm-stat-val">${t ? t.words.length : 0}</div><div class="gm-stat-lab">слов в теме</div></div>
         </div>
         <button class="gm-start center" id="gmStart">Начать${t ? ': ' + S.esc(t.title) : ''}</button>
+        <div class="gm-focus-note">⏱ время боя само уходит в таймер фокуса → <b>${S.esc(focusCategoryName())}</b></div>
         <button class="gm-admin-link" id="gmManage">📚 темы и слова — в кабинете</button>
       </div>
     </div>`
@@ -61,6 +71,7 @@ export function landing() {
     root.querySelectorAll('[data-topic]').forEach(b => b.addEventListener('click', () => { store.setActiveTopic(store.mode(), b.dataset.topic); S.beep('tap'); landing() }))
     root.querySelector('#gmStart').addEventListener('click', () => { S.beep('tap'); start() })
     root.querySelector('#gmManage').addEventListener('click', () => {
+      stop()
       S.hide()
       document.getElementById('english-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
@@ -71,6 +82,7 @@ export function landing() {
 export function start(preset = null) {
   store.ensureLanguage()
   S.ensureAudioMeta()
+  stop()
   if (preset?.dict) store.setMode(preset.dict)
   if (preset?.topicId) store.setActiveTopic(preset.dict || store.mode(), preset.topicId)
   const d = store.mode()
@@ -78,12 +90,13 @@ export function start(preset = null) {
   const main = store.wordsOf(d, tid)
   if (store.allWords(d).length < 4 || !main.length) {
     S.toastMsg('В теме меньше четырёх слов — добавь слова в разделе «Английский язык»')
+    landing()
     return false
   }
-  clearTimeout(nextTimeout)
   game.dict = d; game.topicId = tid
   game.queue = [...store.reviewQueue(d), ...S.shuffle(main).map(w => ({ entry: w, topicId: tid, kind: 'main' }))]
   game.i = 0; game.correct = 0; game.firstTry = 0; game.missed = []; game.times = []; game.cleared = 0
+  beginPlay('words')
   nextQuestion()
   return true
 }
@@ -113,6 +126,7 @@ function phaseInfo() {
 function renderGame() {
   clearInterval(tickTimer); tickTimer = null
   const cur = game.queue[game.i]
+  if (!cur) return finish()
   const w = cur.entry
   const ph = phaseInfo()
   const svyat = game.dict === 'svyat'
@@ -154,7 +168,10 @@ function renderGame() {
 
 function bindGame(root) {
   const t = root.querySelector('#gmTimer')
-  tickTimer = setInterval(() => { t.textContent = ((Date.now() - game.start) / 1000).toFixed(1).replace('.', ',') + ' с' }, 100)
+  tickTimer = setInterval(() => {
+    if (!t.isConnected) { clearInterval(tickTimer); tickTimer = null; return }
+    t.textContent = ((Date.now() - game.start) / 1000).toFixed(1).replace('.', ',') + ' с'
+  }, 100)
   root.querySelectorAll('.gm-option').forEach(b => b.addEventListener('click', () => answer(+b.dataset.idx)))
   if (game.dict === 'svyat') {
     const say = root.querySelector('#gmSayWord')
@@ -173,6 +190,7 @@ function keys(e) {
 function answer(idx) {
   if (game.locked) return
   const cur = game.queue[game.i]
+  if (!cur) return
   const w = cur.entry
   const ok = game.options[idx] === w.trans
   const btns = document.querySelectorAll('#games-overlay .gm-option')
@@ -188,7 +206,8 @@ function answer(idx) {
     } else game.missed.push({ entry: w, chosen: game.wrongPicks.join(', ') })
     S.beep('ok')
     btns.forEach((b, i) => { b.disabled = true; if (game.options[i] === w.trans) b.classList.add('correct') })
-    nextTimeout = setTimeout(() => { game.i++; nextQuestion() }, 500)
+    const token = ++game.token
+    nextTimeout = setTimeout(() => { if (token !== game.token) return; game.i++; nextQuestion() }, 500)
     return
   }
 
@@ -205,7 +224,8 @@ function answer(idx) {
       if (game.options[i] === w.trans) b.classList.add('correct')
       else if (i === idx) b.classList.add('wrong')
     })
-    nextTimeout = setTimeout(() => { game.i++; nextQuestion() }, 900)
+    const token = ++game.token
+    nextTimeout = setTimeout(() => { if (token !== game.token) return; game.i++; nextQuestion() }, 900)
     return
   }
 
@@ -217,10 +237,12 @@ function answer(idx) {
   S.beep('no')
   const p = S.pickPhrase()
   const banner = document.querySelector('#games-overlay #gmRetry')
-  banner.hidden = false
-  banner.querySelector('.gm-retry-en').textContent = p.en
-  banner.querySelector('.gm-retry-ru').textContent = p.ru
-  banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop')
+  if (banner) {
+    banner.hidden = false
+    banner.querySelector('.gm-retry-en').textContent = p.en
+    banner.querySelector('.gm-retry-ru').textContent = p.ru
+    banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop')
+  }
   const a = document.querySelector('#games-overlay #gmAttempt')
   if (a) a.textContent = 'попытка ' + (game.attempts + 1)
   const token = ++game.token
@@ -230,23 +252,26 @@ function answer(idx) {
 }
 
 function finish() {
+  clearInterval(tickTimer); tickTimer = null
+  const earned = endPlay()
   const s = store.stats(game.dict)
   const today = todayKey()
-  const avg = game.times.reduce((a, b) => a + b, 0) / game.times.length
+  const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   if (s.lastPlayed !== today) {
     const diff = s.lastPlayed ? Math.round((new Date(today + 'T12:00:00') - new Date(s.lastPlayed + 'T12:00:00')) / 86400000) : 99
     s.streak = diff === 1 ? (s.streak || 0) + 1 : 1
     s.lastPlayed = today
   } else if (!s.streak) s.streak = 1
   s.totalGames = (s.totalGames || 0) + 1
-  if (!s.bestSeconds || avg < s.bestSeconds) s.bestSeconds = avg
+  if (avg && (!s.bestSeconds || avg < s.bestSeconds)) s.bestSeconds = avg
+  if (state.focus?.englishGames) state.focus.englishGames.sessions = (state.focus.englishGames.sessions || 0) + 1
   saveState()
-  renderResult()
+  renderResult(earned)
 }
 
-function renderResult() {
+function renderResult(earned = 0) {
   const s = store.stats(game.dict)
-  const avg = game.times.reduce((a, b) => a + b, 0) / game.times.length
+  const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   const score = game.dict === 'svyat' ? game.firstTry : game.correct
   const perfect = score === game.queue.length
   const m = S.muted()
@@ -260,8 +285,13 @@ function renderResult() {
         <div class="gm-result-stats">
           <div class="gm-rstat"><div class="gm-rval">${score}/${game.queue.length}</div><div class="gm-rlab">${game.dict === 'svyat' ? 'с первой попытки' : 'правильных'}</div></div>
           <div class="gm-rstat"><div class="gm-rval">${avg.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">среднее</div></div>
-          <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">рекорд</div></div>
+          <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds ? s.bestSeconds.toFixed(1).replace('.', ',') : '—'} с</div><div class="gm-rlab">рекорд</div></div>
           <div class="gm-rstat"><div class="gm-rval">${s.streak}</div><div class="gm-rlab">дней подряд</div></div>
+        </div>
+        <div class="gm-focus-earn">
+          <span class="gm-earn-ico">⏱</span>
+          <span class="gm-earn-text"><b>+${mmss(earned)}</b> записано в таймер фокуса · категория «${S.esc(focusCategoryName())}»</span>
+          <button class="gm-earn-btn" id="gmOpenFocus">Открыть таймер</button>
         </div>
         <div class="gm-bank-note">${game.cleared ? `🌿 Из повторения ушло ${game.cleared} слов. ` : ''}В банке повторения: <b>${bank}</b> — они придут в следующую игру первыми.</div>
         ${game.missed.length ? `
@@ -289,10 +319,11 @@ function renderResult() {
   S.mount(html, root => {
     root.querySelector('#gmAgain').addEventListener('click', () => start())
     root.querySelector('#gmHub').addEventListener('click', () => S.hub())
-    root.querySelector('#gmEnter').addEventListener('click', () => S.hide())
+    root.querySelector('#gmEnter').addEventListener('click', () => { stop(); S.hide() })
+    root.querySelector('#gmOpenFocus').addEventListener('click', openFocusTimer)
     root.querySelectorAll('.gm-speak').forEach(b => b.addEventListener('click', () => {
       const w = game.missed[+b.dataset.speak]
       S.speak(store.exampleFor(w.entry).en, b)
     }))
-  }, null, renderResult)
+  }, null, () => renderResult(earned))
 }
