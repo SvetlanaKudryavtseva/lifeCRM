@@ -1,8 +1,15 @@
 // ============================================================
 //  games/shell.js — ОБЩАЯ ОБОЛОЧКА ВСЕХ ИГР
+<<<<<<< HEAD
 //  Оверлей, верхняя панель: домик, кнопка Games со списком игр
 //  (галочка = игра по умолчанию и сразу активный экран), звук.
 //  Открытие списка больше не перерисовывает экран — бой не сбивается.
+=======
+//  Оверлей, верхняя панель: домик, кнопка Games со списком игр,
+//  живой счётчик времени в таймер фокуса, звук.
+//  Галочка «дефолт» — одиночный выбор: радиокнопки под видом
+//  чекбоксов + принудительная проверка после каждой отрисовки.
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 // ============================================================
 
 import { state, saveState } from '../state.js'
@@ -18,6 +25,7 @@ let toastTimer = null
 let lastPhrase = -1
 let menu = null
 let menuOpen = false
+let focusChip = { seconds: 0, active: false }
 
 const RETRY_PHRASES = [
   { en: 'Try again!', ru: 'Попробуй ещё!' },
@@ -32,6 +40,7 @@ const RETRY_PHRASES = [
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 export const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[r[i], r[j]] = [r[j], r[i]] } return r }
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export function ensureAudioMeta() {
   if (!state.language) state.language = {}
@@ -54,15 +63,43 @@ export function hide() {
   keyFn = null
   rerenderFn = null
   menuOpen = false
+  focusChip = { seconds: 0, active: false }
   if (overlay) { overlay.style.display = 'none'; overlay.innerHTML = '' }
   document.body.classList.remove('gm-lock')
 }
 export function setHubFn(fn) { hubFn = fn }
 export function hub() { hubFn?.() }
+<<<<<<< HEAD
 export function setGamesMenu(registry) { menu = registry }
 export const isMenuOpen = () => menuOpen
 
 // Открытие/закрытие списка — только DOM, без перерисовки экрана
+=======
+export function setGamesMenu(registry) { menu = registry; enforceSingleDefault() }
+
+// === СЧЁТЧИК ВРЕМЕНИ В ФОКУСЕ ===
+export function setFocusChip(seconds, active) {
+  focusChip = { seconds: Math.max(0, Math.round(seconds || 0)), active: !!active }
+  paintFocusChip()
+}
+function paintFocusChip() {
+  const chip = overlay?.querySelector('#gmFocusChip')
+  if (!chip) return
+  const val = chip.querySelector('#gmFocusVal')
+  chip.hidden = !focusChip.active && !focusChip.seconds
+  chip.classList.toggle('live', focusChip.active)
+  if (val) val.textContent = mmss(focusChip.seconds)
+}
+
+// === ГАЛОЧКА «ДЕФОЛТ»: ВСЕГДА РОВНО ОДНА ===
+function enforceSingleDefault() {
+  if (!overlay || !menu) return
+  overlay.querySelectorAll('[data-def]').forEach(input => {
+    input.checked = input.dataset.def === menu.defaultId
+  })
+}
+
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 function setMenuOpen(open) {
   menuOpen = open
   const panel = overlay?.querySelector('#gmMenu')
@@ -72,6 +109,10 @@ function setMenuOpen(open) {
     btn.classList.toggle('open', open)
     btn.setAttribute('aria-expanded', String(open))
   }
+<<<<<<< HEAD
+=======
+  if (open) enforceSingleDefault()
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 }
 
 function menuHtml() {
@@ -91,12 +132,16 @@ function menuHtml() {
               <i>${esc(g.ru)}</i>
             </div>
             <label class="gm-menu-def" title="Открывать эту игру первой на начальном экране" data-stop="1">
-              <input type="checkbox" data-def="${g.id}" ${menu.defaultId === g.id ? 'checked' : ''}>
+              <input type="radio" name="gm-default-game" data-def="${g.id}" ${menu.defaultId === g.id ? 'checked' : ''} aria-label="Сделать ${esc(g.title)} стартовой игрой">
               <span>дефолт</span>
             </label>
             <button class="gm-menu-play" data-play="${g.id}" title="Играть сразу" data-stop="1">▶</button>
           </div>`).join('')}
+<<<<<<< HEAD
         <div class="gm-menu-foot">клик по строке или галочке — экран игры сразу · ▶ — сразу в бой</div>
+=======
+        <div class="gm-menu-foot">стартовая игра всегда одна · время боя идёт в таймер фокуса → «Английский язык»</div>
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
       </div>
     </div>`
 }
@@ -104,6 +149,7 @@ function menuHtml() {
 function bindMenu(root) {
   const btn = root.querySelector('#gmGames')
   if (!btn) return
+<<<<<<< HEAD
   btn.addEventListener('click', e => {
     e.stopPropagation()
     setMenuOpen(!menuOpen)
@@ -126,6 +172,29 @@ function bindMenu(root) {
     // галочка сразу делает игру активной на начальном экране
     menu?.onDefault?.(cb.dataset.def)
   }))
+=======
+  btn.addEventListener('click', e => { e.stopPropagation(); setMenuOpen(!menuOpen) })
+
+  root.querySelectorAll('[data-pick]').forEach(row => {
+    const pick = () => { setMenuOpen(false); menu?.onPick?.(row.dataset.pick) }
+    row.addEventListener('click', e => { if (e.target.closest('[data-stop]')) return; pick() })
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } })
+  })
+
+  root.querySelectorAll('[data-def]').forEach(input => {
+    input.addEventListener('click', e => e.stopPropagation())
+    input.addEventListener('change', e => {
+      e.stopPropagation()
+      const id = input.dataset.def
+      // радиокнопка не снимается кликом, но подстрахуемся
+      if (!input.checked || (menu && id === menu.defaultId)) { enforceSingleDefault(); return }
+      enforceSingleDefault()
+      input.checked = true
+      menu?.onDefault?.(id)
+    })
+  })
+
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   root.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation()
     setMenuOpen(false)
@@ -155,8 +224,16 @@ export function mount(html, bind, keys, rerender) {
     stopSpeech()
     rerenderFn?.()
   })
+  overlay.querySelector('#gmFocusChip').addEventListener('click', () => {
+    toastMsg('Время боя копится в таймере фокуса, категория «Английский язык»')
+  })
   bindMenu(overlay)
   setMenuOpen(menuOpen)
+<<<<<<< HEAD
+=======
+  enforceSingleDefault()
+  paintFocusChip()
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   bind?.(overlay)
   overlay.scrollTo(0, 0)
 }
@@ -173,6 +250,12 @@ function topbar() {
         ${menuHtml()}
       </div>
       <div class="gm-topbar-right">
+        <button class="gm-focus-chip" id="gmFocusChip" hidden title="Время боя уходит в таймер фокуса, категория «Английский язык»">
+          <span class="gm-focus-ico">⏱</span>
+          <b id="gmFocusVal">0:00</b>
+          <span class="gm-focus-arrow">→</span>
+          <span class="gm-focus-cat">Английский язык</span>
+        </button>
         <button class="gm-sound" id="gmSound" aria-pressed="${!m}" title="${m ? 'Включить звук' : 'Выключить звук'}">${m ? '🔇' : '🔊'}</button>
         <button class="gm-chip-btn" disabled>✳️ Общаться</button>
         <button class="gm-chip-btn" disabled>📤 Поделиться</button>
@@ -220,7 +303,6 @@ export function pickPhrase() {
   return RETRY_PHRASES[i]
 }
 
-// === КОРОТКОЕ СООБЩЕНИЕ ===
 export function toastMsg(text) {
   if (!toast) {
     toast = document.createElement('div')

@@ -1,18 +1,26 @@
 // ============================================================
 //  games/phrasal-game.js — ИГРА 2 «PHRASAL PAIRS»
+<<<<<<< HEAD
 //  Начальный экран в прежнем виде. В бою два шага:
 //  существительное-партнёр (ошибка не гасит выбор) → перевод
 //  глагола → новое слово. Ошибки уходят в банк повторения.
+=======
+//  Два шага: существительное-партнёр (ошибка не гасит выбор)
+//  → перевод глагола → новое слово.
+//  Время боя посекундно уходит в категорию «Английский язык».
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 // ============================================================
 
 import { state, saveState, dateKey } from '../state.js'
 import * as store from '../words-store.js'
 import * as S from './shell.js'
+import { beginPlay, endPlay, openFocusTimer, focusCategoryName } from './focus-bridge.js'
 import DATA from '../data/collocations.json'
 
 const PAIRS = DATA.pairs
 const NOUN_POOL = [...new Set([...PAIRS.map(p => p.noun), ...DATA.extraNouns])]
 const todayKey = () => dateKey(new Date())
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 function partOfDay() {
   const h = new Date().getHours()
   if (h >= 5 && h < 12) return { label: 'УТРО', fr: 'bonjour' }
@@ -32,15 +40,25 @@ function ensureStats() {
 }
 export function stats() { ensureStats(); return state.language.phrasalGame }
 
+<<<<<<< HEAD
 // Полная остановка циклов игры (при смене игры и выходе)
+=======
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 export function stop() {
   clearInterval(tickTimer); tickTimer = null
   clearTimeout(nextTimeout); nextTimeout = null
   game.token++
   game.locked = true
+<<<<<<< HEAD
 }
 
 // === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
+=======
+  endPlay()
+}
+
+// === НАЧАЛЬНЫЙ ЭКРАН ===
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 export function landing() {
   store.ensureLanguage()
   const p = partOfDay()
@@ -64,6 +82,7 @@ export function landing() {
           <div class="gm-stat"><div class="gm-stat-val">${PAIRS.length}</div><div class="gm-stat-lab">пар в колоде</div></div>
         </div>
         <button class="gm-start center amber" id="gmStart">Начать: PHRASAL PAIRS</button>
+        <div class="gm-focus-note">⏱ время боя само уходит в таймер фокуса → <b>${S.esc(focusCategoryName())}</b></div>
         <button class="gm-admin-link" id="gmManage">📚 фразовые глаголы — в кабинете</button>
       </div>
     </div>`
@@ -84,6 +103,7 @@ export function start() {
   stop()
   game.queue = S.shuffle(PAIRS)
   game.i = 0; game.missed = []; game.times = []; game.clean = 0
+  beginPlay('phrasal')
   nextWord()
   return true
 }
@@ -233,6 +253,10 @@ function answer(idx) {
 
 function finish() {
   clearInterval(tickTimer); tickTimer = null
+<<<<<<< HEAD
+=======
+  const earned = endPlay()
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   const s = ensureStats()
   const today = todayKey()
   const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
@@ -243,11 +267,15 @@ function finish() {
   } else if (!s.streak) s.streak = 1
   s.totalGames = (s.totalGames || 0) + 1
   if (avg && (!s.bestSeconds || avg < s.bestSeconds)) s.bestSeconds = avg
+<<<<<<< HEAD
+=======
+  if (state.focus?.englishGames) state.focus.englishGames.sessions = (state.focus.englishGames.sessions || 0) + 1
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   saveState()
-  renderResult()
+  renderResult(earned)
 }
 
-function renderResult() {
+function renderResult(earned = 0) {
   const s = stats()
   const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   const perfect = game.clean === game.queue.length
@@ -263,6 +291,11 @@ function renderResult() {
           <div class="gm-rstat"><div class="gm-rval">${avg.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">среднее на слово</div></div>
           <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds ? s.bestSeconds.toFixed(1).replace('.', ',') : '—'} с</div><div class="gm-rlab">рекорд</div></div>
           <div class="gm-rstat"><div class="gm-rval">${s.streak}</div><div class="gm-rlab">дней подряд</div></div>
+        </div>
+        <div class="gm-focus-earn">
+          <span class="gm-earn-ico">⏱</span>
+          <span class="gm-earn-text"><b>+${mmss(earned)}</b> записано в таймер фокуса · категория «${S.esc(focusCategoryName())}»</span>
+          <button class="gm-earn-btn" id="gmOpenFocus">Открыть таймер</button>
         </div>
         <div class="gm-bank-note">В банке повторения: <b>${store.mistakeCount('self')}</b> — ошибочные пары придут в WORD SPRINT первыми.</div>
         ${game.missed.length ? `
@@ -293,8 +326,12 @@ function renderResult() {
     root.querySelector('#gmAgain').addEventListener('click', () => start())
     root.querySelector('#gmHub').addEventListener('click', () => S.hub())
     root.querySelector('#gmEnter').addEventListener('click', () => { stop(); S.hide() })
+<<<<<<< HEAD
+=======
+    root.querySelector('#gmOpenFocus').addEventListener('click', openFocusTimer)
+>>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
     root.querySelectorAll('.gm-speak').forEach(b => b.addEventListener('click', () => {
       S.speak(game.missed[+b.dataset.speak].pair.example, b)
     }))
-  }, null, renderResult)
+  }, null, () => renderResult(earned))
 }
