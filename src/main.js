@@ -1,9 +1,10 @@
 // ============================================================
-//  main.js — точка входа: авторизация → ворота-игра → кабинет
+//  main.js — точка входа: авторизация → начальный экран игры → кабинет
 //  Офлайн: кабинет и игра стартуют от зеркала на устройстве,
 //  правки копятся локально и уходят в базу при появлении сети.
 // ============================================================
 
+import './pwa.js'
 import * as supabase from './supabase.js'
 import { loadUserData, state, setCurrentUserId, dateKey } from './state.js'
 import { ensureLanguage } from './words-store.js'
@@ -169,9 +170,3 @@ async function handleAuth(session) {
 
 supabase.onAuthChange(session => { handleAuth(session) })
 supabase.getSession().then(session => { supabase.cleanAuthUrl?.(); handleAuth(session) })
-
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {})
-  })
-}

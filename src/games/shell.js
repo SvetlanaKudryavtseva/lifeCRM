@@ -1,8 +1,8 @@
 // ============================================================
 //  games/shell.js — ОБЩАЯ ОБОЛОЧКА ВСЕХ ИГР
-//  Полноэкранный оверлей, верхняя панель: домик, кнопка Games
-//  с выпадающим списком игр (галочка = игра по умолчанию),
-//  звук, синтез-сигналы, озвучка, фразы поддержки, утилиты.
+//  Оверлей, верхняя панель: домик, кнопка Games со списком игр
+//  (галочка = игра по умолчанию и сразу активный экран), звук.
+//  Открытие списка больше не перерисовывает экран — бой не сбивается.
 // ============================================================
 
 import { state, saveState } from '../state.js'
@@ -16,7 +16,7 @@ let audioCtx = null
 let toast = null
 let toastTimer = null
 let lastPhrase = -1
-let menu = null          // реестр игр для выпадающего списка
+let menu = null
 let menuOpen = false
 
 const RETRY_PHRASES = [
@@ -59,9 +59,20 @@ export function hide() {
 }
 export function setHubFn(fn) { hubFn = fn }
 export function hub() { hubFn?.() }
-
-// === РЕЕСТР ИГР ДЛЯ КНОПКИ GAMES ===
 export function setGamesMenu(registry) { menu = registry }
+export const isMenuOpen = () => menuOpen
+
+// Открытие/закрытие списка — только DOM, без перерисовки экрана
+function setMenuOpen(open) {
+  menuOpen = open
+  const panel = overlay?.querySelector('#gmMenu')
+  const btn = overlay?.querySelector('#gmGames')
+  if (panel) panel.hidden = !open
+  if (btn) {
+    btn.classList.toggle('open', open)
+    btn.setAttribute('aria-expanded', String(open))
+  }
+}
 
 function menuHtml() {
   if (!menu) return ''
@@ -85,7 +96,7 @@ function menuHtml() {
             </label>
             <button class="gm-menu-play" data-play="${g.id}" title="Играть сразу" data-stop="1">▶</button>
           </div>`).join('')}
-        <div class="gm-menu-foot">клик по строке — экран игры · ▶ — сразу в бой</div>
+        <div class="gm-menu-foot">клик по строке или галочке — экран игры сразу · ▶ — сразу в бой</div>
       </div>
     </div>`
 }
@@ -95,16 +106,15 @@ function bindMenu(root) {
   if (!btn) return
   btn.addEventListener('click', e => {
     e.stopPropagation()
-    menuOpen = !menuOpen
-    rerenderFn?.()
+    setMenuOpen(!menuOpen)
   })
   root.querySelectorAll('[data-pick]').forEach(row => {
-    const pick = () => { menuOpen = false; menu?.onPick?.(row.dataset.pick) }
+    const pick = () => { setMenuOpen(false); menu?.onPick?.(row.dataset.pick) }
     row.addEventListener('click', e => {
       if (e.target.closest('[data-stop]')) return
       pick()
     })
-    row.addEventListener('keydown', e => { if (e.key === 'Enter') pick() })
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } })
   })
   root.querySelectorAll('[data-def]').forEach(cb => cb.addEventListener('change', e => {
     e.stopPropagation()
@@ -113,22 +123,22 @@ function bindMenu(root) {
       toastMsg('Одна игра всегда остаётся стартовой — поставь галочку на другой')
       return
     }
+    // галочка сразу делает игру активной на начальном экране
     menu?.onDefault?.(cb.dataset.def)
-    rerenderFn?.()
   }))
   root.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation()
-    menuOpen = false
+    setMenuOpen(false)
     menu?.onPlay?.(b.dataset.play)
   }))
 }
 
 document.addEventListener('click', e => {
-  if (menuOpen && !e.target.closest('.gm-games-wrap')) { menuOpen = false; rerenderFn?.() }
+  if (menuOpen && !e.target.closest?.('.gm-games-wrap')) setMenuOpen(false)
 })
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && menuOpen) { menuOpen = false; rerenderFn?.(); return }
-  if (overlay && overlay.style.display !== 'none' && keyFn) keyFn(e)
+  if (e.key === 'Escape' && menuOpen) { setMenuOpen(false); return }
+  if (overlay && overlay.style.display !== 'none' && keyFn && !menuOpen) keyFn(e)
 })
 
 export function mount(html, bind, keys, rerender) {
@@ -146,6 +156,7 @@ export function mount(html, bind, keys, rerender) {
     rerenderFn?.()
   })
   bindMenu(overlay)
+  setMenuOpen(menuOpen)
   bind?.(overlay)
   overlay.scrollTo(0, 0)
 }

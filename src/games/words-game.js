@@ -23,6 +23,14 @@ function partOfDay() {
   return { label: 'НОЧЬ', fr: 'bonne nuit' }
 }
 
+// Полная остановка циклов игры (при смене игры и выходе)
+export function stop() {
+  clearInterval(tickTimer); tickTimer = null
+  clearTimeout(nextTimeout); nextTimeout = null
+  game.token++
+  game.locked = true
+}
+
 // === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
 export function landing() {
   store.ensureLanguage()
@@ -61,6 +69,7 @@ export function landing() {
     root.querySelectorAll('[data-topic]').forEach(b => b.addEventListener('click', () => { store.setActiveTopic(store.mode(), b.dataset.topic); S.beep('tap'); landing() }))
     root.querySelector('#gmStart').addEventListener('click', () => { S.beep('tap'); start() })
     root.querySelector('#gmManage').addEventListener('click', () => {
+      stop()
       S.hide()
       document.getElementById('english-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
@@ -71,6 +80,7 @@ export function landing() {
 export function start(preset = null) {
   store.ensureLanguage()
   S.ensureAudioMeta()
+  stop()
   if (preset?.dict) store.setMode(preset.dict)
   if (preset?.topicId) store.setActiveTopic(preset.dict || store.mode(), preset.topicId)
   const d = store.mode()
@@ -78,9 +88,9 @@ export function start(preset = null) {
   const main = store.wordsOf(d, tid)
   if (store.allWords(d).length < 4 || !main.length) {
     S.toastMsg('В теме меньше четырёх слов — добавь слова в разделе «Английский язык»')
+    landing()
     return false
   }
-  clearTimeout(nextTimeout)
   game.dict = d; game.topicId = tid
   game.queue = [...store.reviewQueue(d), ...S.shuffle(main).map(w => ({ entry: w, topicId: tid, kind: 'main' }))]
   game.i = 0; game.correct = 0; game.firstTry = 0; game.missed = []; game.times = []; game.cleared = 0
@@ -113,6 +123,7 @@ function phaseInfo() {
 function renderGame() {
   clearInterval(tickTimer); tickTimer = null
   const cur = game.queue[game.i]
+  if (!cur) return finish()
   const w = cur.entry
   const ph = phaseInfo()
   const svyat = game.dict === 'svyat'
@@ -154,7 +165,10 @@ function renderGame() {
 
 function bindGame(root) {
   const t = root.querySelector('#gmTimer')
-  tickTimer = setInterval(() => { t.textContent = ((Date.now() - game.start) / 1000).toFixed(1).replace('.', ',') + ' с' }, 100)
+  tickTimer = setInterval(() => {
+    if (!t.isConnected) { clearInterval(tickTimer); tickTimer = null; return }
+    t.textContent = ((Date.now() - game.start) / 1000).toFixed(1).replace('.', ',') + ' с'
+  }, 100)
   root.querySelectorAll('.gm-option').forEach(b => b.addEventListener('click', () => answer(+b.dataset.idx)))
   if (game.dict === 'svyat') {
     const say = root.querySelector('#gmSayWord')
@@ -173,6 +187,7 @@ function keys(e) {
 function answer(idx) {
   if (game.locked) return
   const cur = game.queue[game.i]
+  if (!cur) return
   const w = cur.entry
   const ok = game.options[idx] === w.trans
   const btns = document.querySelectorAll('#games-overlay .gm-option')
@@ -188,7 +203,8 @@ function answer(idx) {
     } else game.missed.push({ entry: w, chosen: game.wrongPicks.join(', ') })
     S.beep('ok')
     btns.forEach((b, i) => { b.disabled = true; if (game.options[i] === w.trans) b.classList.add('correct') })
-    nextTimeout = setTimeout(() => { game.i++; nextQuestion() }, 500)
+    const token = ++game.token
+    nextTimeout = setTimeout(() => { if (token !== game.token) return; game.i++; nextQuestion() }, 500)
     return
   }
 
@@ -205,7 +221,8 @@ function answer(idx) {
       if (game.options[i] === w.trans) b.classList.add('correct')
       else if (i === idx) b.classList.add('wrong')
     })
-    nextTimeout = setTimeout(() => { game.i++; nextQuestion() }, 900)
+    const token = ++game.token
+    nextTimeout = setTimeout(() => { if (token !== game.token) return; game.i++; nextQuestion() }, 900)
     return
   }
 
@@ -217,10 +234,12 @@ function answer(idx) {
   S.beep('no')
   const p = S.pickPhrase()
   const banner = document.querySelector('#games-overlay #gmRetry')
-  banner.hidden = false
-  banner.querySelector('.gm-retry-en').textContent = p.en
-  banner.querySelector('.gm-retry-ru').textContent = p.ru
-  banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop')
+  if (banner) {
+    banner.hidden = false
+    banner.querySelector('.gm-retry-en').textContent = p.en
+    banner.querySelector('.gm-retry-ru').textContent = p.ru
+    banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop')
+  }
   const a = document.querySelector('#games-overlay #gmAttempt')
   if (a) a.textContent = 'попытка ' + (game.attempts + 1)
   const token = ++game.token
@@ -230,23 +249,24 @@ function answer(idx) {
 }
 
 function finish() {
+  clearInterval(tickTimer); tickTimer = null
   const s = store.stats(game.dict)
   const today = todayKey()
-  const avg = game.times.reduce((a, b) => a + b, 0) / game.times.length
+  const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   if (s.lastPlayed !== today) {
     const diff = s.lastPlayed ? Math.round((new Date(today + 'T12:00:00') - new Date(s.lastPlayed + 'T12:00:00')) / 86400000) : 99
     s.streak = diff === 1 ? (s.streak || 0) + 1 : 1
     s.lastPlayed = today
   } else if (!s.streak) s.streak = 1
   s.totalGames = (s.totalGames || 0) + 1
-  if (!s.bestSeconds || avg < s.bestSeconds) s.bestSeconds = avg
+  if (avg && (!s.bestSeconds || avg < s.bestSeconds)) s.bestSeconds = avg
   saveState()
   renderResult()
 }
 
 function renderResult() {
   const s = store.stats(game.dict)
-  const avg = game.times.reduce((a, b) => a + b, 0) / game.times.length
+  const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   const score = game.dict === 'svyat' ? game.firstTry : game.correct
   const perfect = score === game.queue.length
   const m = S.muted()
@@ -260,7 +280,7 @@ function renderResult() {
         <div class="gm-result-stats">
           <div class="gm-rstat"><div class="gm-rval">${score}/${game.queue.length}</div><div class="gm-rlab">${game.dict === 'svyat' ? 'с первой попытки' : 'правильных'}</div></div>
           <div class="gm-rstat"><div class="gm-rval">${avg.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">среднее</div></div>
-          <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">рекорд</div></div>
+          <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds ? s.bestSeconds.toFixed(1).replace('.', ',') : '—'} с</div><div class="gm-rlab">рекорд</div></div>
           <div class="gm-rstat"><div class="gm-rval">${s.streak}</div><div class="gm-rlab">дней подряд</div></div>
         </div>
         <div class="gm-bank-note">${game.cleared ? `🌿 Из повторения ушло ${game.cleared} слов. ` : ''}В банке повторения: <b>${bank}</b> — они придут в следующую игру первыми.</div>
@@ -289,7 +309,7 @@ function renderResult() {
   S.mount(html, root => {
     root.querySelector('#gmAgain').addEventListener('click', () => start())
     root.querySelector('#gmHub').addEventListener('click', () => S.hub())
-    root.querySelector('#gmEnter').addEventListener('click', () => S.hide())
+    root.querySelector('#gmEnter').addEventListener('click', () => { stop(); S.hide() })
     root.querySelectorAll('.gm-speak').forEach(b => b.addEventListener('click', () => {
       const w = game.missed[+b.dataset.speak]
       S.speak(store.exampleFor(w.entry).en, b)

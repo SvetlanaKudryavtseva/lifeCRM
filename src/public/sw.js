@@ -1,15 +1,19 @@
 /* ============================================================
    sw.js — кэш оболочки lifeCRM для офлайн-запуска
    Навигация: сеть → кэш; статика: кэш → сеть с обновлением;
-   запросы к Supabase никогда не кэшируются.
+   запросы к Supabase и сторонним.origin никогда не кэшируются.
    ============================================================ */
 
-const VERSION = 'lifecrm-shell-v1'
+const VERSION = 'lifecrm-shell-v2'
 const BASE = self.registration.scope
-const CORE = [BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icon.svg']
+const CORE = [BASE, BASE + 'index.html', BASE + 'icon.svg']
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()))
+  e.waitUntil(
+    caches.open(VERSION)
+      .then(c => Promise.allSettled(CORE.map(u => c.add(u))))
+      .then(() => self.skipWaiting())
+  )
 })
 
 self.addEventListener('activate', e => {
@@ -24,7 +28,7 @@ self.addEventListener('fetch', e => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  if (url.origin !== self.location.origin) return   // Supabase и CDN — только сеть
+  if (url.origin !== self.location.origin) return
 
   if (req.mode === 'navigate') {
     e.respondWith(

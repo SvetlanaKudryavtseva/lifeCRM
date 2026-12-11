@@ -1,9 +1,8 @@
 // ============================================================
 //  games/phrasal-game.js — ИГРА 2 «PHRASAL PAIRS»
-//  Начальный экран в том же прежнем виде: приветствие,
-//  заголовок, схема пары, статистика и «Начать».
-//  В бою два шага: существительное-партнёр (ошибка не гасит
-//  выбор) → перевод глагола → новое слово.
+//  Начальный экран в прежнем виде. В бою два шага:
+//  существительное-партнёр (ошибка не гасит выбор) → перевод
+//  глагола → новое слово. Ошибки уходят в банк повторения.
 // ============================================================
 
 import { state, saveState, dateKey } from '../state.js'
@@ -32,6 +31,14 @@ function ensureStats() {
   return state.language.phrasalGame
 }
 export function stats() { ensureStats(); return state.language.phrasalGame }
+
+// Полная остановка циклов игры (при смене игры и выходе)
+export function stop() {
+  clearInterval(tickTimer); tickTimer = null
+  clearTimeout(nextTimeout); nextTimeout = null
+  game.token++
+  game.locked = true
+}
 
 // === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
 export function landing() {
@@ -63,6 +70,7 @@ export function landing() {
   S.mount(html, root => {
     root.querySelector('#gmStart').addEventListener('click', () => { S.beep('tap'); start() })
     root.querySelector('#gmManage').addEventListener('click', () => {
+      stop()
       S.hide()
       document.getElementById('english-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
@@ -73,7 +81,7 @@ export function landing() {
 export function start() {
   store.ensureLanguage()
   S.ensureAudioMeta()
-  clearTimeout(nextTimeout)
+  stop()
   game.queue = S.shuffle(PAIRS)
   game.i = 0; game.missed = []; game.times = []; game.clean = 0
   nextWord()
@@ -108,6 +116,7 @@ function buildOptions() {
 function render() {
   clearInterval(tickTimer); tickTimer = null
   const p = game.queue[game.i]
+  if (!p) return finish()
   const m = S.muted()
   const canSpeak = 'speechSynthesis' in window
   const step1 = game.stage === 1
@@ -142,7 +151,10 @@ function render() {
 
 function bind(root) {
   const t = root.querySelector('#gmTimer')
-  tickTimer = setInterval(() => { t.textContent = ((Date.now() - game.start) / 1000).toFixed(1).replace('.', ',') + ' с' }, 100)
+  tickTimer = setInterval(() => {
+    if (!t.isConnected) { clearInterval(tickTimer); tickTimer = null; return }
+    t.textContent = ((Date.now() - game.start) / 1000).toFixed(1).replace('.', ',') + ' с'
+  }, 100)
   root.querySelectorAll('.gm-option').forEach(b => b.addEventListener('click', () => answer(+b.dataset.idx)))
   const say = root.querySelector('#gmSayVerb')
   const p = game.queue[game.i]
@@ -159,6 +171,7 @@ function keys(e) {
 function answer(idx) {
   if (game.locked) return
   const p = game.queue[game.i]
+  if (!p) return
   const btns = document.querySelectorAll('#games-overlay .gm-option')
   const correct = game.stage === 1 ? p.noun : p.trans
   const ok = game.options[idx] === correct
@@ -166,13 +179,14 @@ function answer(idx) {
   if (ok) {
     game.locked = true
     btns.forEach((b, i) => { b.disabled = true; if (game.options[i] === correct) b.classList.add('correct') })
+    const token = ++game.token
     if (game.stage === 1) {
       S.beep('step')
       game.nounPicked = p.noun
       nextTimeout = setTimeout(() => {
+        if (token !== game.token) return
         game.stage = 2
         game.locked = false
-        game.token++
         buildOptions()
         render()
       }, 650)
@@ -184,7 +198,7 @@ function answer(idx) {
         game.clean++
         store.clearMiss('self', p.verb)
       }
-      nextTimeout = setTimeout(() => { game.i++; nextWord() }, 650)
+      nextTimeout = setTimeout(() => { if (token !== game.token) return; game.i++; nextWord() }, 650)
     }
     return
   }
@@ -202,10 +216,12 @@ function answer(idx) {
   S.beep('no')
   const phrase = S.pickPhrase()
   const banner = document.querySelector('#games-overlay #gmRetry')
-  banner.hidden = false
-  banner.querySelector('.gm-retry-en').textContent = phrase.en
-  banner.querySelector('.gm-retry-ru').textContent = phrase.ru
-  banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop')
+  if (banner) {
+    banner.hidden = false
+    banner.querySelector('.gm-retry-en').textContent = phrase.en
+    banner.querySelector('.gm-retry-ru').textContent = phrase.ru
+    banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop')
+  }
   const a = document.querySelector('#games-overlay #gmAttempt')
   if (a) a.textContent = 'попытка ' + (game.attempts + 1)
   const token = ++game.token
@@ -216,23 +232,24 @@ function answer(idx) {
 }
 
 function finish() {
+  clearInterval(tickTimer); tickTimer = null
   const s = ensureStats()
   const today = todayKey()
-  const avg = game.times.reduce((a, b) => a + b, 0) / game.times.length
+  const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   if (s.lastPlayed !== today) {
     const diff = s.lastPlayed ? Math.round((new Date(today + 'T12:00:00') - new Date(s.lastPlayed + 'T12:00:00')) / 86400000) : 99
     s.streak = diff === 1 ? (s.streak || 0) + 1 : 1
     s.lastPlayed = today
   } else if (!s.streak) s.streak = 1
   s.totalGames = (s.totalGames || 0) + 1
-  if (!s.bestSeconds || avg < s.bestSeconds) s.bestSeconds = avg
+  if (avg && (!s.bestSeconds || avg < s.bestSeconds)) s.bestSeconds = avg
   saveState()
   renderResult()
 }
 
 function renderResult() {
   const s = stats()
-  const avg = game.times.reduce((a, b) => a + b, 0) / game.times.length
+  const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
   const perfect = game.clean === game.queue.length
   const m = S.muted()
   const canSpeak = 'speechSynthesis' in window
@@ -244,7 +261,7 @@ function renderResult() {
         <div class="gm-result-stats">
           <div class="gm-rstat"><div class="gm-rval">${game.clean}/${game.queue.length}</div><div class="gm-rlab">чистых раундов</div></div>
           <div class="gm-rstat"><div class="gm-rval">${avg.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">среднее на слово</div></div>
-          <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds.toFixed(1).replace('.', ',')} с</div><div class="gm-rlab">рекорд</div></div>
+          <div class="gm-rstat"><div class="gm-rval">${s.bestSeconds ? s.bestSeconds.toFixed(1).replace('.', ',') : '—'} с</div><div class="gm-rlab">рекорд</div></div>
           <div class="gm-rstat"><div class="gm-rval">${s.streak}</div><div class="gm-rlab">дней подряд</div></div>
         </div>
         <div class="gm-bank-note">В банке повторения: <b>${store.mistakeCount('self')}</b> — ошибочные пары придут в WORD SPRINT первыми.</div>
@@ -275,7 +292,7 @@ function renderResult() {
   S.mount(html, root => {
     root.querySelector('#gmAgain').addEventListener('click', () => start())
     root.querySelector('#gmHub').addEventListener('click', () => S.hub())
-    root.querySelector('#gmEnter').addEventListener('click', () => S.hide())
+    root.querySelector('#gmEnter').addEventListener('click', () => { stop(); S.hide() })
     root.querySelectorAll('.gm-speak').forEach(b => b.addEventListener('click', () => {
       S.speak(game.missed[+b.dataset.speak].pair.example, b)
     }))

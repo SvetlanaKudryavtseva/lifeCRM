@@ -1,9 +1,9 @@
 // ============================================================
 //  games/index.js — НАЧАЛЬНЫЙ ЭКРАН И МАРШРУТИЗАЦИЯ ИГР
-//  Начальный экран прежний: приветствие, крупный заголовок,
-//  режимы/темы, статистика и «Начать» — без карточек-витрины.
-//  Выбор игры живёт в кнопке Games сверху; галочка в списке
-//  запоминает, какая игра открывается первой.
+//  Начальный экран прежнего вида. Выбор игры — в кнопке Games.
+//  Галочка «дефолт» сразу переключает экран на эту игру и
+//  запоминает её как стартовую; переключение гасит таймеры
+//  предыдущей игры, чтобы циклы не накладывались.
 // ============================================================
 
 import { state, saveState } from '../state.js'
@@ -19,6 +19,12 @@ const GAMES = [
 let current = 'words'
 
 const defaultId = () => state.language?.defaultGame === 'phrasal' ? 'phrasal' : 'words'
+const titleOf = id => GAMES.find(g => g.id === id)?.title || ''
+
+function stopAll() {
+  wordsGame.stop()
+  phrasalGame.stop()
+}
 
 function configureMenu() {
   S.setGamesMenu({
@@ -28,12 +34,25 @@ function configureMenu() {
     onDefault(id) {
       state.language.defaultGame = id
       saveState()
-      const g = GAMES.find(x => x.id === id)
-      S.toastMsg(`${g.title} теперь открывается первой на начальном экране`)
+      S.toastMsg(`${titleOf(id)} — теперь стартовая игра, экран переключён`)
+      switchTo(id, false)
     },
-    onPick(id) { current = id; renderLanding() },
-    onPlay(id) { current = id; startCurrent() }
+    onPick(id) { switchTo(id, false) },
+    onPlay(id) { switchTo(id, true) }
   })
+}
+
+function switchTo(id, play) {
+  stopAll()
+  current = id
+  configureMenu()
+  if (play) {
+    S.beep('tap')
+    if (id === 'phrasal') phrasalGame.start()
+    else wordsGame.start()
+  } else {
+    renderLanding()
+  }
 }
 
 function renderLanding() {
@@ -41,28 +60,25 @@ function renderLanding() {
   if (current === 'phrasal') phrasalGame.landing()
   else wordsGame.landing()
 }
-function startCurrent() {
-  configureMenu()
-  if (current === 'phrasal') phrasalGame.start()
-  else wordsGame.start()
-}
 
 export function showGames() {
   store.ensureLanguage()
   S.ensureAudioMeta()
-  S.setHubFn(renderLanding)
+  S.setHubFn(() => { stopAll(); renderLanding() })
+  stopAll()
   current = defaultId()
   renderLanding()
 }
-export function hideGames() { S.hide() }
+export function hideGames() { stopAll(); S.hide() }
 
 // Совместимость со старыми вызовами: без пресета — начальный экран,
 // с пресетом (тема из кабинета) — сразу WORD SPRINT.
 export function showWords(preset = null) {
   store.ensureLanguage()
   S.ensureAudioMeta()
-  S.setHubFn(renderLanding)
+  S.setHubFn(() => { stopAll(); renderLanding() })
+  stopAll()
   if (preset) { current = 'words'; configureMenu(); wordsGame.start(preset) }
   else { current = defaultId(); renderLanding() }
 }
-export function hideWords() { S.hide() }
+export function hideWords() { stopAll(); S.hide() }
