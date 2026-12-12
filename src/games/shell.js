@@ -1,15 +1,9 @@
 // ============================================================
 //  games/shell.js — ОБЩАЯ ОБОЛОЧКА ВСЕХ ИГР
-<<<<<<< HEAD
-//  Оверлей, верхняя панель: домик, кнопка Games со списком игр
-//  (галочка = игра по умолчанию и сразу активный экран), звук.
-//  Открытие списка больше не перерисовывает экран — бой не сбивается.
-=======
 //  Оверлей, верхняя панель: домик, кнопка Games со списком игр,
 //  живой счётчик времени в таймер фокуса, звук.
 //  Галочка «дефолт» — одиночный выбор: радиокнопки под видом
 //  чекбоксов + принудительная проверка после каждой отрисовки.
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 // ============================================================
 
 import { state, saveState } from '../state.js'
@@ -69,12 +63,6 @@ export function hide() {
 }
 export function setHubFn(fn) { hubFn = fn }
 export function hub() { hubFn?.() }
-<<<<<<< HEAD
-export function setGamesMenu(registry) { menu = registry }
-export const isMenuOpen = () => menuOpen
-
-// Открытие/закрытие списка — только DOM, без перерисовки экрана
-=======
 export function setGamesMenu(registry) { menu = registry; enforceSingleDefault() }
 
 // === СЧЁТЧИК ВРЕМЕНИ В ФОКУСЕ ===
@@ -99,7 +87,6 @@ function enforceSingleDefault() {
   })
 }
 
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 function setMenuOpen(open) {
   menuOpen = open
   const panel = overlay?.querySelector('#gmMenu')
@@ -109,10 +96,7 @@ function setMenuOpen(open) {
     btn.classList.toggle('open', open)
     btn.setAttribute('aria-expanded', String(open))
   }
-<<<<<<< HEAD
-=======
   if (open) enforceSingleDefault()
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 }
 
 function menuHtml() {
@@ -137,11 +121,7 @@ function menuHtml() {
             </label>
             <button class="gm-menu-play" data-play="${g.id}" title="Играть сразу" data-stop="1">▶</button>
           </div>`).join('')}
-<<<<<<< HEAD
-        <div class="gm-menu-foot">клик по строке или галочке — экран игры сразу · ▶ — сразу в бой</div>
-=======
         <div class="gm-menu-foot">стартовая игра всегда одна · время боя идёт в таймер фокуса → «Английский язык»</div>
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
       </div>
     </div>`
 }
@@ -149,30 +129,6 @@ function menuHtml() {
 function bindMenu(root) {
   const btn = root.querySelector('#gmGames')
   if (!btn) return
-<<<<<<< HEAD
-  btn.addEventListener('click', e => {
-    e.stopPropagation()
-    setMenuOpen(!menuOpen)
-  })
-  root.querySelectorAll('[data-pick]').forEach(row => {
-    const pick = () => { setMenuOpen(false); menu?.onPick?.(row.dataset.pick) }
-    row.addEventListener('click', e => {
-      if (e.target.closest('[data-stop]')) return
-      pick()
-    })
-    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } })
-  })
-  root.querySelectorAll('[data-def]').forEach(cb => cb.addEventListener('change', e => {
-    e.stopPropagation()
-    if (!e.target.checked) {
-      e.target.checked = true
-      toastMsg('Одна игра всегда остаётся стартовой — поставь галочку на другой')
-      return
-    }
-    // галочка сразу делает игру активной на начальном экране
-    menu?.onDefault?.(cb.dataset.def)
-  }))
-=======
   btn.addEventListener('click', e => { e.stopPropagation(); setMenuOpen(!menuOpen) })
 
   root.querySelectorAll('[data-pick]').forEach(row => {
@@ -194,7 +150,6 @@ function bindMenu(root) {
     })
   })
 
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   root.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation()
     setMenuOpen(false)
@@ -229,11 +184,8 @@ export function mount(html, bind, keys, rerender) {
   })
   bindMenu(overlay)
   setMenuOpen(menuOpen)
-<<<<<<< HEAD
-=======
   enforceSingleDefault()
   paintFocusChip()
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   bind?.(overlay)
   overlay.scrollTo(0, 0)
 }

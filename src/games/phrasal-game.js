@@ -1,14 +1,8 @@
 // ============================================================
 //  games/phrasal-game.js — ИГРА 2 «PHRASAL PAIRS»
-<<<<<<< HEAD
-//  Начальный экран в прежнем виде. В бою два шага:
-//  существительное-партнёр (ошибка не гасит выбор) → перевод
-//  глагола → новое слово. Ошибки уходят в банк повторения.
-=======
 //  Два шага: существительное-партнёр (ошибка не гасит выбор)
 //  → перевод глагола → новое слово.
 //  Время боя посекундно уходит в категорию «Английский язык».
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 // ============================================================
 
 import { state, saveState, dateKey } from '../state.js'
@@ -40,25 +34,15 @@ function ensureStats() {
 }
 export function stats() { ensureStats(); return state.language.phrasalGame }
 
-<<<<<<< HEAD
-// Полная остановка циклов игры (при смене игры и выходе)
-=======
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 export function stop() {
   clearInterval(tickTimer); tickTimer = null
   clearTimeout(nextTimeout); nextTimeout = null
   game.token++
   game.locked = true
-<<<<<<< HEAD
-}
-
-// === НАЧАЛЬНЫЙ ЭКРАН ИГРЫ ===
-=======
   endPlay()
 }
 
 // === НАЧАЛЬНЫЙ ЭКРАН ===
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
 export function landing() {
   store.ensureLanguage()
   const p = partOfDay()
@@ -253,10 +237,7 @@ function answer(idx) {
 
 function finish() {
   clearInterval(tickTimer); tickTimer = null
-<<<<<<< HEAD
-=======
   const earned = endPlay()
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   const s = ensureStats()
   const today = todayKey()
   const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0
@@ -267,10 +248,7 @@ function finish() {
   } else if (!s.streak) s.streak = 1
   s.totalGames = (s.totalGames || 0) + 1
   if (avg && (!s.bestSeconds || avg < s.bestSeconds)) s.bestSeconds = avg
-<<<<<<< HEAD
-=======
   if (state.focus?.englishGames) state.focus.englishGames.sessions = (state.focus.englishGames.sessions || 0) + 1
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
   saveState()
   renderResult(earned)
 }
@@ -326,10 +304,7 @@ function renderResult(earned = 0) {
     root.querySelector('#gmAgain').addEventListener('click', () => start())
     root.querySelector('#gmHub').addEventListener('click', () => S.hub())
     root.querySelector('#gmEnter').addEventListener('click', () => { stop(); S.hide() })
-<<<<<<< HEAD
-=======
     root.querySelector('#gmOpenFocus').addEventListener('click', openFocusTimer)
->>>>>>> 98f7963a01d6d9847aa144efb75d413cd4300c13
     root.querySelectorAll('.gm-speak').forEach(b => b.addEventListener('click', () => {
       S.speak(game.missed[+b.dataset.speak].pair.example, b)
     }))
