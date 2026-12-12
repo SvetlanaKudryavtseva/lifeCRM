@@ -1,13 +1,13 @@
 // ============================================================
-//  sidebar.js — светлый сайдбар кабинета (журнальный стиль)
-//  «Перезагрузи голову» открывает игру, «Английский язык» —
-//  темы и импорт слов, «Идеи» — копилку мыслей и проектов.
+//  sidebar.js — светлый сайдбар кабинета
+//  Добавлены «Старт дня» и «Здоровье и цикл».
 // ============================================================
 
 import { logout } from './supabase.js'
 import { state, dateKey } from './state.js'
 import { showWords } from './words.js'
 import { mistakeCount } from './words-store.js'
+import { daysUntilNext } from './cycle.js'
 import './sidebar.css'
 
 const GROUPS = [
@@ -16,6 +16,7 @@ const GROUPS = [
     items: [
       { id: 'words', icon: '🇬🇧', title: 'Перезагрузи голову', action: 'words' },
       { id: 'home', icon: '🏠', title: 'Главная', action: 'top' },
+      { id: 'daystart-container', icon: '🌤', title: 'Старт дня' },
       { id: 'schedule-container', icon: '📅', title: 'Неделя и задачи' },
       { id: 'habits-container', icon: '✓', title: 'Привычки' },
       { id: 'ideas-container', icon: '💡', title: 'Идеи' }
@@ -27,7 +28,8 @@ const GROUPS = [
       { id: 'timer-container', icon: '⏱', title: 'Таймер фокуса' },
       { id: 'music-container', icon: '🎵', title: 'Музыка' },
       { id: 'seonik-container', icon: '👦', title: 'Seonik' },
-      { id: 'english-container', icon: '📚', title: 'Английский язык' }
+      { id: 'english-container', icon: '📚', title: 'Английский язык' },
+      { id: 'cycle-container', icon: '🌙', title: 'Здоровье и цикл' }
     ]
   }
 ]
@@ -46,6 +48,14 @@ function badge(id) {
   if (id === 'ideas-container') {
     const n = (state.ideas?.items || []).filter(i => i.status !== 'done').length
     return n || null
+  }
+  if (id === 'cycle-container') {
+    const n = daysUntilNext()
+    return n !== null && n >= 0 && n <= 3 ? n : null
+  }
+  if (id === 'daystart-container') {
+    const d = state.daystart?.days?.[dateKey(new Date())]
+    return d?.energy && d?.mood ? null : '!'
   }
   return null
 }

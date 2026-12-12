@@ -1,7 +1,6 @@
 // ============================================================
 //  main.js — точка входа: авторизация → начальный экран игры → кабинет
-//  Офлайн: кабинет и игра стартуют от зеркала на устройстве,
-//  правки копятся локально и уходят в базу при появлении сети.
+//  Кабинет: сайдбар | основная колонка | правый рельс с календарём
 // ============================================================
 
 import './pwa.js'
@@ -9,16 +8,20 @@ import * as supabase from './supabase.js'
 import { loadUserData, state, setCurrentUserId, dateKey } from './state.js'
 import { ensureLanguage } from './words-store.js'
 import { initOffline, hydrateFromMirror, markCloudSaved, syncNow, onStatus } from './offline.js'
+import { renderDayStart } from './daystart.js'
 import { renderTimer } from './timer.js'
 import { renderMusic } from './music.js'
 import { renderHabits } from './habits.js'
 import { renderSchedule } from './schedule.js'
 import { renderSeonik } from './seonik.js'
 import { renderEnglish } from './english.js'
+import { renderCycle } from './cycle.js'
 import { renderIdeas } from './ideas.js'
+import { renderCalendar } from './calendar.js'
 import { renderSidebar, updateSidebarUser } from './sidebar.js'
 import { showWords, hideWords } from './words.js'
 import './style.css'
+import './layout.css'
 
 let loadedUserId = null
 
@@ -90,10 +93,11 @@ function renderDaySummary() {
   const focusMin = Math.round((state.focus?.todaySeconds || 0) / 60)
   const streak = state.language?.wordsGame?.streak || 0
   const ideas = (state.ideas?.items || []).filter(i => i.status !== 'done').length
+  const ds = state.daystart?.days?.[today]
   el.innerHTML = `Сегодня ${new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}:
     в плане <b>${tasks.length}</b> задач${done ? `, закрыто <b>${done}</b>` : ''},
     с Сёником <b>${sn.evening + sn.day} мин</b>,
-    в фокусе <b>${focusMin} мин</b>${streak ? `, слова идут <b>${streak}</b> дней подряд` : ''}${ideas ? `, идей в копилке <b>${ideas}</b>` : ''}.`
+    в фокусе <b>${focusMin} мин</b>${streak ? `, слова идут <b>${streak}</b> дней подряд` : ''}${ideas ? `, идей в копилке <b>${ideas}</b>` : ''}${ds?.mood ? `, настроение <b>${ds.mood}/5</b>` : ''}.`
 }
 
 function showDashboard() {
@@ -110,32 +114,42 @@ function showDashboard() {
         </div>
       </header>
       <main class="content">
-        <div class="greet-block">
-          <div class="greet-sub" id="greetSub">привет</div>
-          <h1 class="greet-title" id="greetTitle"></h1>
-          <button class="wd-launch-btn" id="openWordsBtn"><span>🇬🇧</span><span>Перезагрузи голову</span></button>
+        <div class="col-main">
+          <div class="greet-block">
+            <div class="greet-sub" id="greetSub">привет</div>
+            <h1 class="greet-title" id="greetTitle"></h1>
+            <button class="wd-launch-btn" id="openWordsBtn"><span>🇬🇧</span><span>Перезагрузи голову</span></button>
+          </div>
+          <div class="day-summary" id="daySummary"></div>
+          <div id="daystart-container"></div>
+          <div id="timer-container"></div>
+          <div id="music-container"></div>
+          <div id="habits-container"></div>
+          <div id="schedule-container"></div>
+          <div id="seonik-container"></div>
+          <div id="english-container"></div>
+          <div id="cycle-container"></div>
+          <div id="ideas-container"></div>
         </div>
-        <div class="day-summary" id="daySummary"></div>
-        <div id="timer-container"></div>
-        <div id="music-container"></div>
-        <div id="habits-container"></div>
-        <div id="schedule-container"></div>
-        <div id="seonik-container"></div>
-        <div id="english-container"></div>
-        <div id="ideas-container"></div>
+        <aside class="col-rail" id="rail-container">
+          <div id="calendar-container"></div>
+        </aside>
       </main>
     </div>`
   renderGreeting()
   renderTopbarDate()
   renderSidebar()
   updateSidebarUser(state.user.name)
+  renderDayStart()
   renderTimer()
   renderMusic()
   renderHabits()
   renderSchedule()
   renderSeonik()
   renderEnglish()
+  renderCycle()
   renderIdeas()
+  renderCalendar()
   renderDaySummary()
   onStatus(paintStatus)
   document.getElementById('openWordsBtn').addEventListener('click', () => showWords())

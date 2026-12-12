@@ -1,0 +1,30 @@
+/* ============================================================
+   layout.css — трёхколоночный кабинет:
+   сайдбар (fixed) | основная колонка | правый рельс с календарём
+   ============================================================ */
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 324px;
+  gap: 22px;
+  align-items: start;
+  max-width: 1460px;
+}
+.col-main { min-width: 0; display: flex; flex-direction: column; }
+.col-rail {
+  position: sticky; top: 86px;
+  display: flex; flex-direction: column; gap: 16px;
+  max-height: calc(100vh - 108px);
+  overflow-y: auto; overflow-x: hidden;
+  padding: 2px 6px 2px 2px;
+  scrollbar-width: thin; scrollbar-color: #3A5A32 #DDE3D6;
+}
+.col-rail::-webkit-scrollbar { width: 8px; }
+.col-rail::-webkit-scrollbar-track { background: #DDE3D6; border-radius: 8px; }
+.col-rail::-webkit-scrollbar-thumb { background: #3A5A32; border-radius: 8px; }
+.col-rail::-webkit-scrollbar-thumb:hover { background: #6a9b5a; }
+
+@media (max-width: 1240px) {
+  .content { grid-template-columns: minmax(0, 1fr); }
+  .col-rail { position: static; max-height: none; order: 2; overflow: visible; }
+}
