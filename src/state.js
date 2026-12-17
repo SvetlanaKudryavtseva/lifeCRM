@@ -1,4 +1,4 @@
-import { sb } from './supabase.js'
+import { supabase } from './services/supabase.js'
 
 // ============================================================
 //  state.js — ЕДИНОЕ СОСТОЯНИЕ ПРИЛОЖЕНИЯ + ОБЛАКО SUPABASE
@@ -168,7 +168,7 @@ function migrateHabits() {
 export async function loadUserData(userId) {
   console.log('⏳ Загрузка данных...')
 
-  const { data } = await sb
+  const { data } = await supabase
     .from('user_data')
     .select('*')
     .eq('user_id', userId)
@@ -180,7 +180,7 @@ export async function loadUserData(userId) {
     state = data.data
     console.log('✅ Данные загружены из облака')
   } else {
-    await sb.from('user_data').insert({ user_id: userId, data: state })
+    await supabase.from('user_data').insert({ user_id: userId, data: state })
     console.log('🆕 Создана новая запись в облаке')
   }
 
@@ -194,7 +194,7 @@ export async function loadUserData(userId) {
       cat.today = (cat.today || 0) * 60
       cat.week = (cat.week || 0) * 60
     })
-    await sb.from('user_data').update({ data: state, updated_at: new Date() }).eq('user_id', userId)
+    await supabase.from('user_data').update({ data: state, updated_at: new Date() }).eq('user_id', userId)
   }
   if (!state.focus) state.focus = JSON.parse(JSON.stringify(defaultState.focus))
 
@@ -245,7 +245,7 @@ export async function loadUserData(userId) {
     state.focus.todaySeconds = 0
     state.today = { energy: 3, mood: 4, mainTask: '', daySuccess: '', dayMove: '' }
     state.schedule = { morning: [], day: [], evening: [] }
-    await sb.from('user_data').update({ data: state, updated_at: new Date() }).eq('user_id', userId)
+    await supabase.from('user_data').update({ data: state, updated_at: new Date() }).eq('user_id', userId)
   }
   if (!state.health) state.health = { cycleStart: '', water: 0, lastWaterDate: '' }
   if (state.health.lastWaterDate !== todayStr) {
@@ -264,7 +264,7 @@ export function saveState() {
   }
   clearTimeout(saveTimeout)
   saveTimeout = setTimeout(async () => {
-    const { error } = await sb
+    const { error } = await supabase
       .from('user_data')
       .update({ data: state, updated_at: new Date() })
       .eq('user_id', currentUserId)

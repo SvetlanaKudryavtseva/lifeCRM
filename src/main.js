@@ -4,7 +4,7 @@
 // ============================================================
 
 import './pwa.js'
-import * as supabase from './supabase.js'
+import * as supabase from './services/supabase.js'
 import { loadUserData, state, setCurrentUserId, dateKey } from './state.js'
 import { ensureLanguage } from './words-store.js'
 import { initOffline, hydrateFromMirror, markCloudSaved, syncNow, onStatus } from './offline.js'

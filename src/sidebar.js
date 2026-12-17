@@ -3,7 +3,7 @@
 //  Добавлены «Старт дня» и «Здоровье и цикл».
 // ============================================================
 
-import { logout } from './supabase.js'
+import { logout } from './services/supabase.js'
 import { state, dateKey } from './state.js'
 import { showWords } from './words.js'
 import { mistakeCount } from './words-store.js'

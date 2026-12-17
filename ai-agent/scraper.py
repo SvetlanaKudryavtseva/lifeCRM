@@ -19,6 +19,7 @@ from supabase import create_client, Client
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 import hashlib
+import json
 
 # =============================================================================
 # 1. НАСТРОЙКА: Загрузка секретов из файла .env
@@ -172,63 +173,150 @@ def scrape_tstu_news():
             continue
         
         # =====================================================================
-        # ШАГ 3: Проверка ключевых слов
+        # ШАГ 3: Проверка ключевых слов и извлечение полных данных
         # =====================================================================
         matches = find_keywords(title)
-        full_text = ""
         
-        # Если в заголовке ключевых слов нет, нужно загрузить полную страницу новости
-        if not matches:
+        # Если ключевых слов нет в заголовке ИЛИ дата не была найдена в превью,
+        # загружаем полную страницу, чтобы найти дату, картинку и проверить текст.
+        image_url = ""
+        clean_text = title
+        
+        if not matches or not news_date:
             try:
+                print(f"   ⏳ Загружаю полную страницу: {href}")
                 full_response = requests.get(href, headers=headers, timeout=15)
                 full_response.raise_for_status()
                 full_soup = BeautifulSoup(full_response.text, 'html.parser')
                 
-                # Извлекаем дату из полной страницы, если не нашли её в превью
+                # 1. ИЗВЛЕЧЕНИЕ ДАТЫ (если еще не нашли)
                 if not news_date:
-                    news_date = parse_date_from_time_tag(full_soup)
-                    if news_date and news_date < CUTOFF_DATE:
-                        skipped_old += 1
-                        continue
-                
-                # Ищем основной текст новости. В WordPress это обычно классы 'entry-content' или 'wp-block-post-content'
-                content_div = full_soup.find(class_=re.compile('entry-content|wp-block-post-content'))
-                if content_div:
-                    full_text = content_div.get_text(separator=' ', strip=True)
+                    script_tag = full_soup.find('script', type='application/ld+json')
+                    if script_tag:
+                        try:
+                            import json
+                            data = json.loads(script_tag.string)
+                            date_str = None
+                            if isinstance(data, dict):
+                                if 'datePublished' in data:
+                                    date_str = data['datePublished']
+                                elif '@graph' in data:
+                                    for item in data['@graph']:
+                                        if 'datePublished' in item:
+                                            date_str = item['datePublished']
+                                            break
+                            
+                            if date_str:
+                                news_date = datetime.fromisoformat(date_str).replace(tzinfo=None)
+                                print(f"   📅 Дата найдена в JSON-LD: {news_date.strftime('%Y-%m-%d')}")
+                        except Exception:
+                            pass
+                    
+                    if not news_date:
+                        time_tag = full_soup.find('time', attrs={'datetime': True})
+                        if time_tag:
+                            try:
+                                news_date = datetime.fromisoformat(time_tag['datetime']).replace(tzinfo=None)
+                                print(f"   📅 Дата найдена в теге <time>: {news_date.strftime('%Y-%m-%d')}")
+                            except Exception:
+                                pass
+
+                # Если дату так и не нашли — пропускаем, чтобы не засорять базу некорректными данными
+                if not news_date:
+                    print(f"   ⚠️ Не удалось определить дату новости, пропускаем.")
+                    continue
+
+                # Проверяем дату еще раз на случай, если в превью она отсутствовала
+                if news_date < CUTOFF_DATE:
+                    print(f"   ⏭️ Пропущено: новость старше {DAYS_TO_PARSE} дней")
+                    skipped_old += 1
+                    continue
+
+                # 2. ИЗВЛЕЧЕНИЕ КАРТИНКИ
+                img_tag = full_soup.select_one('figure.wp-block-post-featured-image img')
+                if not img_tag:
+                    img_tag = full_soup.find('img', class_=re.compile(r'wp-post-image|attachment-post-thumbnail'))
+                if not img_tag:
+                    content_div_for_img = full_soup.find(class_=re.compile(r'entry-content|wp-block-post-content'))
+                    if content_div_for_img:
+                        img_tag = content_div_for_img.find('img')
+                if not img_tag:
+                    for img in full_soup.find_all('img'):
+                        src = img.get('src', '')
+                        if '/uploads/' in src and 'logo' not in src.lower() and 'icon' not in src.lower():
+                            img_tag = img
+                            break
+
+                if img_tag and img_tag.has_attr('src'):
+                    image_url = img_tag['src']
+                    print(f"   🖼️ Картинка найдена: {image_url[:60]}...")
                 else:
-                    full_text = full_soup.get_text(separator=' ', strip=True) # Фоллбэк на весь текст страницы
+                    print(f"   ⚠️ Картинка не найдена на странице!")
+
+                # 3. ИЗВЛЕЧЕНИЕ ТЕКСТА
+                content_div = full_soup.find(class_=re.compile(r'entry-content|wp-block-post-content'))
+                if content_div:
+                    for tag in content_div.find_all(['p', 'blockquote', 'h2', 'h3', 'h4', 'br']):
+                        tag.append('\n')
+                    raw_text = content_div.get_text(separator='', strip=True)
+                    clean_text = re.sub(r'\n{3,}', '\n\n', raw_text).strip()
+                    print(f"   📝 Текст извлечен, длина: {len(clean_text)} симв.")
+                else:
+                    clean_text = full_soup.get_text(separator='\n', strip=True)
                 
-                matches = find_keywords(full_text)
+                # Повторная проверка ключевых слов в полном тексте (если не нашли в заголовке)
+                if not matches:
+                    matches = find_keywords(clean_text)
+                
             except requests.RequestException as e:
-                print(f"   ⚠️ Не удалось загрузить полную новость {href}: {e}")
+                print(f"   ❌ Ошибка загрузки страницы {href}: {e}")
                 continue
-        
-        if not matches:
+        # =====================================================================
+        # ШАГ 4: ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ! СОХРАНЯЕМ В БАЗУ ДАННЫХ
+        # =====================================================================
+        if matches:
+            print(f"✅ Найдена подходящая новость: {title[:60]}...")
+            print(f"   Дата: {news_date.strftime('%Y-%m-%d') if news_date else 'неизвестно'}")
+            print(f"   Ключевые слова: {', '.join(matches)}")
+            
+            try:
+                # 1. Сохраняем новость в news_queue
+                news_result = supabase.table('news_queue').insert({
+                    'source': 'tstu',
+                    'original_url': href,
+                    'title': title,
+                    'title_hash': create_title_hash(title),
+                    'image_url': image_url,
+                    'content': clean_text[:2000],
+                    'matched_keywords': ', '.join(matches),
+                    'status': 'pending',
+                    'news_date': news_date.isoformat() if news_date else None
+                }).execute()
+                
+                # 2. СОЗДАЁМ ЗАДАЧУ для личного кабинета
+                if news_result.data and len(news_result.data) > 0:
+                    news_id = news_result.data[0]['id']
+                    task_title = f"Утвердить публикацию: {title[:80]}"
+                    
+                    supabase.table('tasks').insert({
+                        'news_id': news_id,
+                        'title': task_title,
+                        'description': f"AI-агент нашёл новость с ключевыми словами: {', '.join(matches)}.",
+                        'source_url': href,
+                        'status': 'pending',
+                        'priority': 'normal',
+                        'category': 'social_media',
+                    }).execute()
+                    
+                    print(f"   📋 Создана задача в tasks")
+                    added_count += 1
+                else:
+                    print(f"   ⚠️ Новость сохранена, но задача не создана")
+                    
+            except Exception as e:
+                print(f"   ❌ Ошибка при сохранении: {e}")
+        else:
             skipped_no_keywords += 1
-            continue
-        
-        # =====================================================================
-        # ШАГ 4: Все проверки пройдены! Сохраняем в базу данных Supabase
-        # =====================================================================
-        print(f"✅ Найдена подходящая новость: {title[:60]}...")
-        print(f"   Дата: {news_date.strftime('%Y-%m-%d') if news_date else 'неизвестно'}")
-        print(f"   Ключевые слова: {', '.join(matches)}")
-        
-        try:
-            supabase.table('news_queue').insert({
-                'source': 'tstu',
-                'original_url': href,
-                'title': title,
-                'title_hash': create_title_hash(title),
-                'content': full_text[:1500] if full_text else title, # Сохраняем первые 1500 символов для превью в кабинете
-                'matched_keywords': ', '.join(matches),
-                'status': 'pending',
-                'news_date': news_date.isoformat() if news_date else None
-            }).execute()
-            added_count += 1
-        except Exception as e:
-            print(f"   ❌ Ошибка при сохранении в базу данных: {e}")
-    
     # =====================================================================
     # Итоговый отчет
     # =====================================================================

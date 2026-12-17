@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 
-// === НАСТРОЙКИ SUPABASE ===
-const SUPABASE_URL = 'https://vjkflhtxldvzkftihwbe.supabase.co'
-const SUPABASE_KEY = 'sb_publishable_Cep_oOOpe8Rpio2-uiEwhQ_X1n8JsVO'
+// === Читаем переменные из .env файла в корне проекта ===
+// ✅ ВАЖНО: Без кавычек! И с префиксом VITE_
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY)
+// ✅ ВАЖНО: Экспортируем именно под именем 'supabase', чтобы импорты в других файлах работали
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 // === АВТОРИЗАЦИЯ ===
 export async function loginWithGitHub() {
@@ -13,7 +15,7 @@ export async function loginWithGitHub() {
     ? 'http://localhost:3000/lifeCRM/' 
     : window.location.origin + window.location.pathname
   
-  const { error } = await sb.auth.signInWithOAuth({ 
+  const { error } = await supabase.auth.signInWithOAuth({ 
     provider: 'github', 
     options: { redirectTo: redirectUrl } 
   })
@@ -21,19 +23,19 @@ export async function loginWithGitHub() {
 }
 
 export async function logout() {
-  await sb.auth.signOut()
+  await supabase.auth.signOut()
   window.location.reload()
 }
 
 // Слушаем изменения авторизации
 export function onAuthChange(callback) {
-  sb.auth.onAuthStateChange((event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
     callback(session)
   })
 }
 
 // Проверяем текущую сессию
 export async function getSession() {
-  const { data: { session } } = await sb.auth.getSession()
+  const { data: { session } } = await supabase.auth.getSession()
   return session
 }

@@ -23,13 +23,18 @@ dist-ssr
 *.sln
 *.sw?
 
-# --- СЕКРЕТЫ И ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ ---
+# Секреты Vite (в корне проекта)
 .env
 .env.local
 .env.*.local
 
+# Секреты AI-агента (в папке ai-agent)
+ai-agent/.env
+ai-agent/.venv/
+
 # --- PYTHON ---
 __pycache__/
+*.pyc
 *.py[cod]
 *$py.class
 *.so

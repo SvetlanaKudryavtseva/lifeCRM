@@ -1,17 +1,19 @@
 // ============================================================
-//  schedule.js — ПЛАН НА СЕГОДНЯ + ПЕРЕНОС ЗАДАЧ
+//  schedule.js — ПЛАН НА СЕГОДНЯ + ПЕРЕНОС ЗАДАЧ + AI-АГЕНТ
 //  Два режима: «Список» и «По времени».
 //  Каждая задача привязана к дате, можно переносить на любой день.
 //  Навигация по дням: стрелки назад/вперёд, кнопка "сегодня".
+//  ИНТЕГРАЦИЯ: Подгружает задачи из Supabase, созданные AI-агентом.
 // ============================================================
 
 import { state, saveState, dateKey, addDays } from './state.js'
+import { supabase } from './services/supabase.js' // <-- ПРОВЕРЬТЕ ЭТОТ ПУТЬ!
 import './schedule.css'
 
 let root = null
 let els = {}
+
 // === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
-// todayKey возвращает сегодняшнюю дату в формате 'YYYY-MM-DD'
 const todayKey = () => dateKey(new Date())
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -28,18 +30,15 @@ function formatDateLabel(key) {
   return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })
 }
 
-// Получить задачи на конкретную дату
-// Получить задачи на конкретную дату + автозадача Seonik
-function getTasksForDate(key) {
-    // === ЗАЩИТА: если массива задач нет — создаём ===
+// === 1. ПОЛУЧЕНИЕ ЛОКАЛЬНЫХ ЗАДАЧ (Seonik и ручные) ===
+function getLocalTasksForDate(key) {
   if (!state.schedule.tasks) {
     state.schedule.tasks = []
     saveState()
   }
-    const tasks = (state.schedule.tasks || []).filter(t => t.date === key)
+  const tasks = (state.schedule.tasks || []).filter(t => t.date === key)
   
   // === АВТОЗАДАЧА SEONIK ===
-  // Каждый день создаётся автоматически с нужным названием и временем
   const d = new Date(key + 'T12:00:00')
   const dayOfWeek = d.getDay() // 0=вс, 1=пн, ..., 6=сб
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6
@@ -48,10 +47,8 @@ function getTasksForDate(key) {
   const seonikTime = isWeekend ? '09:00' : '19:00'
   const seonikSlot = isWeekend ? 'day' : 'evening'
   
-  // Ищем существующую автозадачу Seonik на этот день
   let seonikTask = tasks.find(t => t.isSeonik && t.date === key)
   
-  // Если нет — создаём; если есть, но название не совпадает — обновляем
   if (!seonikTask) {
     seonikTask = {
       id: 'seonik-' + key,
@@ -60,7 +57,8 @@ function getTasksForDate(key) {
       done: false,
       date: key,
       isSeonik: true,
-      slot: seonikSlot
+      slot: seonikSlot,
+      isAi: false // Помечаем как локальную
     }
     state.schedule.tasks.push(seonikTask)
     saveState()
@@ -71,30 +69,98 @@ function getTasksForDate(key) {
     saveState()
   }
   
-  // Возвращаем все задачи, отсортированные по времени
-  return tasks.sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+  // Возвращаем задачи, помеченные как локальные
+  return tasks.map(t => ({ ...t, isAi: false }))
 }
 
-// === РЕНДЕР КАРТОЧКИ ===
-export function renderSchedule() {
+// === 2. ПОЛУЧЕНИЕ ЗАДАЧ ИЗ SUPABASE (AI-АГЕНТ) ===
+async function getAiTasksForDate(key) {
+  console.log('🔍 [getAiTasksForDate] Запрошенная дата:', key);
+  
+  try {
+    console.log('📡 Отправляю запрос в Supabase...');
+    
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .in('status', ['pending', 'in_progress'])
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('❌ Ошибка Supabase:', error.message);
+      return [];
+    }
+
+    console.log('📥 Получено задач:', data?.length || 0);
+
+    // Фильтруем задачи по дате СОЗДАНИЯ (created_at), а не по дедлайну
+    // Это логичнее: задача "Утвердить публикацию" должна быть видна в день появления
+    const filteredTasks = (data || []).filter(task => {
+      // Берём created_at (когда задача была создана)
+      const createdDate = new Date(task.created_at);
+      const createdDayKey = dateKey(createdDate);
+      
+      const matchesDate = createdDayKey === key;
+      const matchesStatus = ['pending', 'in_progress'].includes(task.status);
+      
+      console.log(`🔍 Задача "${task.title.slice(0, 40)}...":`);
+      console.log(`   Создана: ${createdDayKey}, запрошено: ${key}, совпадает: ${matchesDate}`);
+      console.log(`   Статус: ${task.status}, разрешён: ${matchesStatus}`);
+      
+      return matchesDate && matchesStatus;
+    }).map(task => ({
+      id: task.id,
+      title: task.title,
+      // Показываем время создания задачи в локальном формате
+      time: task.created_at ? new Date(task.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
+      done: false,
+      date: key,
+      isSeonik: false,
+      isAi: true,
+      sourceUrl: task.source_url
+    }));
+
+    console.log('✅ После фильтрации осталось задач:', filteredTasks.length);
+    return filteredTasks;
+
+  } catch (err) {
+    console.error('💥 Критическая ошибка в getAiTasksForDate:', err);
+    return [];
+  }
+}
+
+// === 3. ОСНОВНОЙ РЕНДЕР (ТЕПЕРЬ ASYNC) ===
+export async function renderSchedule() {
   root = document.getElementById('schedule-container')
   if (!root) return
 
   const mode = state.schedule.mode || 'time'
   const viewDate = state.schedule.viewDate || todayKey()
-  const tasks = getTasksForDate(viewDate).sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-  const doneCount = tasks.filter(t => t.done).length
 
-  // Считаем просроченные (невыполненные задачи в прошлом)
-  const overdue = (state.schedule.tasks || []).filter(t => !t.done && t.date < todayKey()).length
+  // 1. Получаем локальные задачи
+  const localTasks = getLocalTasksForDate(viewDate)
+  
+  // 2. Получаем задачи из Supabase
+  const aiTasks = await getAiTasksForDate(viewDate)
 
+  // 3. Объединяем и сортируем по времени
+  const allTasks = [...localTasks, ...aiTasks].sort((a, b) => {
+    const timeA = a.time || '23:59'
+    const timeB = b.time || '23:59'
+    return timeA.localeCompare(timeB)
+  })
+
+  const doneCount = allTasks.filter(t => t.done).length
+  const overdue = allTasks.filter(t => !t.done && t.date < todayKey()).length
+
+  // 4. Отрисовываем HTML
   root.innerHTML = `
     <section class="sc-card">
       <div class="sc-top">
         <div class="sc-titlewrap">
           <span class="sc-badge">📋</span>
           <div>
-            <div class="sc-kicker">05 · План на сегодня</div>
+            <div class="sc-kicker">05 · План на день</div>
             <h2 class="sc-title">Задачи дня</h2>
           </div>
         </div>
@@ -115,22 +181,31 @@ export function renderSchedule() {
       </div>
 
       <div class="sc-progress">
-        <i class="sc-bar" style="width: ${tasks.length ? (doneCount / tasks.length * 100) : 0}%"></i>
+        <i class="sc-bar" style="width: ${allTasks.length ? (doneCount / allTasks.length * 100) : 0}%"></i>
       </div>
       <div class="sc-sub">
-        ${doneCount} из ${tasks.length} выполнено
+        ${doneCount} из ${allTasks.length} выполнено
         ${overdue > 0 ? `<span class="sc-overdue">⚠ ${overdue} просрочено</span>` : ''}
       </div>
 
       <ul class="sc-list">
-        ${tasks.length ? tasks.map(t => `
-          <li class="sc-task ${t.done ? 'done' : ''} ${t.isSeonik ? 'seonik' : ''} ${t.date < todayKey() && !t.done ? 'overdue' : ''}" data-id="${t.id}">
+        ${allTasks.length ? allTasks.map(t => `
+          <li class="sc-task ${t.done ? 'done' : ''} ${t.isSeonik ? 'seonik' : ''} ${t.isAi ? 'ai-task' : ''} ${t.date < todayKey() && !t.done ? 'overdue' : ''}" 
+              data-id="${t.id}" data-is-ai="${t.isAi}">
+            
             ${mode === 'time' && t.time ? `<span class="sc-time">${esc(t.time)}</span>` : ''}
             <input class="sc-check" type="checkbox" ${t.done ? 'checked' : ''} data-check="${t.id}">
-            <span class="sc-title-text">${esc(t.title)}</span>
+            
+            <span class="sc-title-text">
+              ${t.isAi ? '<span class="sc-ai-badge" title="Задача от AI-агента">🤖</span> ' : ''}
+              ${esc(t.title)}
+            </span>
+            
+            ${t.sourceUrl ? `<a href="${t.sourceUrl}" target="_blank" class="sc-source-link" title="Открыть источник">🔗</a>` : ''}
+            
             <div class="sc-actions">
-              ${!t.isSeonik ? `<button class="sc-move" data-move="${t.id}" title="Перенести на другой день">📅</button>` : ''}
-              ${!t.isSeonik ? `<button class="sc-del" data-del="${t.id}" title="Удалить">×</button>` : '<span class="sc-seonik-badge">👦</span>'}
+              ${!t.isSeonik && !t.isAi ? `<button class="sc-move" data-move="${t.id}" title="Перенести на другой день">📅</button>` : ''}
+              ${!t.isSeonik ? `<button class="sc-del" data-del="${t.id}" title="Удалить/Отменить">×</button>` : '<span class="sc-seonik-badge">👦</span>'}
             </div>
           </li>
         `).join('') : '<li class="sc-empty">Пока пусто. Добавь первую задачу кнопкой «＋».</li>'}
@@ -158,6 +233,7 @@ export function renderSchedule() {
     </div>
   `
 
+  // Сохраняем ссылки на элементы
   els = {
     modeBtns: root.querySelectorAll('[data-mode]'),
     list: root.querySelector('.sc-list'),
@@ -171,6 +247,8 @@ export function renderSchedule() {
     moveCancel: root.querySelector('#scMoveCancel')
   }
 
+  // === ОБРАБОТЧИКИ СОБЫТИЙ ===
+  
   // Переключатель режимов
   els.modeBtns.forEach(b => b.addEventListener('click', () => {
     state.schedule.mode = b.dataset.mode
@@ -199,19 +277,30 @@ export function renderSchedule() {
     })
   }
 
-  // Добавление задачи
+  // Добавление задачи (локальной)
   els.add.addEventListener('click', () => addTask(viewDate))
   els.title.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(viewDate) })
   if (els.time) els.time.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(viewDate) })
 
-  // Делегирование: чекбоксы, удаление, перенос
+  // Делегирование: чекбоксы (с определением isAi)
   els.list.addEventListener('change', e => {
     const c = e.target.closest('[data-check]')
-    if (c) toggleTask(c.dataset.check)
+    if (c) {
+      const li = c.closest('li')
+      const isAi = li.dataset.isAi === 'true'
+      toggleTask(c.dataset.check, isAi)
+    }
   })
+  
+  // Делегирование: удаление и перенос
   els.list.addEventListener('click', e => {
     const d = e.target.closest('[data-del]')
-    if (d) deleteTask(d.dataset.del)
+    if (d) {
+      const li = d.closest('li')
+      const isAi = li.dataset.isAi === 'true'
+      deleteTask(d.dataset.del, isAi)
+    }
+    
     const m = e.target.closest('[data-move]')
     if (m) openMoveModal(m.dataset.move)
   })
@@ -236,6 +325,15 @@ export function renderSchedule() {
 let currentMoveId = null
 
 function openMoveModal(id) {
+  const li = root.querySelector(`li[data-id="${id}"]`)
+  const isAi = li && li.dataset.isAi === 'true'
+  
+  // Запрещаем перенос задач от AI-агента
+  if (isAi) {
+    alert('Задачи от AI-агента имеют строгий дедлайн в 1 день и не подлежат переносу. Вы можете только выполнить или отменить их.')
+    return
+  }
+  
   currentMoveId = id
   els.moveModal.classList.add('show')
 }
@@ -247,6 +345,7 @@ function closeMoveModal() {
 
 function moveTask(targetDate) {
   if (!currentMoveId) return
+  
   const t = state.schedule.tasks.find(x => x.id === currentMoveId)
   if (t) {
     t.date = targetDate
@@ -265,7 +364,8 @@ function addTask(viewDate) {
     title,
     done: false,
     time: els.time ? els.time.value : '',
-    date: viewDate
+    date: viewDate,
+    isAi: false
   }
 
   state.schedule.tasks.push(task)
@@ -276,34 +376,98 @@ function addTask(viewDate) {
   els.title.focus()
 }
 
-function toggleTask(id) {
-  const t = state.schedule.tasks.find(x => x.id === id)
-  if (t) {
-    t.done = !t.done
+// === ОБНОВЛЁННАЯ ФУНКЦИЯ ПЕРЕКЛЮЧЕНИЯ (РАБОТАЕТ И С SUPABASE) ===
+async function toggleTask(id, isAi) {
+  if (isAi) {
+    // 1. Получаем задачу из Supabase, чтобы узнать её news_id
+    const { data: taskData, error: taskError } = await supabase
+      .from('tasks')
+      .select('news_id')
+      .eq('id', id)
+      .single();
     
-    // === СИНХРОНИЗАЦИЯ С ТРЕКЕРОМ SEONIK ===
-    if (t.isSeonik) {
-      if (!state.seonik) state.seonik = { eveningTarget: 60, dayTarget: 60, daySplit: 30, history: {} }
-      if (!state.seonik.history) state.seonik.history = {}
-      if (!state.seonik.history[t.date]) state.seonik.history[t.date] = { evening: 0, day: 0 }
+    if (taskError) {
+      console.error('❌ Не удалось получить задачу:', taskError.message);
+      alert('Не удалось получить данные задачи.');
+      return;
+    }
+    
+    // 2. Меняем статус задачи на 'done'
+    const { error: taskUpdateError } = await supabase
+      .from('tasks')
+      .update({ 
+        status: 'done',
+        completed_at: new Date().toISOString()
+      })
+      .eq('id', id);
+    
+    if (taskUpdateError) {
+      console.error('❌ Ошибка обновления задачи:', taskUpdateError.message);
+      alert('Не удалось сохранить выполнение задачи.');
+      return;
+    }
+    
+    // 3. Если у задачи есть связанная новость — меняем её статус на 'approved'
+    if (taskData && taskData.news_id) {
+      const { error: newsUpdateError } = await supabase
+        .from('news_queue')
+        .update({ status: 'approved' })
+        .eq('id', taskData.news_id);
       
-      const slot = t.slot || 'evening'
-      if (t.done) {
-        state.seonik.history[t.date][slot] += 60  // добавляем час
-        console.log(`👦 Seonik из задач: +60 мин (${slot})`)
+      if (newsUpdateError) {
+        console.error('❌ Ошибка обновления новости:', newsUpdateError.message);
       } else {
-        state.seonik.history[t.date][slot] = Math.max(0, state.seonik.history[t.date][slot] - 60)
-        console.log(`👦 Seonik из задач: -60 мин (${slot})`)
+        console.log('✅ Новость переведена в статус "approved" и готова к публикации в ВК');
       }
     }
     
-    saveState()
-    renderSchedule()
+    // 4. Перерисовываем список задач
+    renderSchedule();
+  } else {
+    // Локальная логика (Seonik и обычные задачи) — без изменений
+    const t = state.schedule.tasks.find(x => x.id === id);
+    if (t) {
+      t.done = !t.done
+      
+      if (t.isSeonik) {
+        if (!state.seonik) state.seonik = { eveningTarget: 60, dayTarget: 60, daySplit: 30, history: {} }
+        if (!state.seonik.history) state.seonik.history = {}
+        if (!state.seonik.history[t.date]) state.seonik.history[t.date] = { evening: 0, day: 0 }
+        
+        const slot = t.slot || 'evening'
+        if (t.done) {
+          state.seonik.history[t.date][slot] += 60
+          console.log(`👦 Seonik из задач: +60 мин (${slot})`)
+        } else {
+          state.seonik.history[t.date][slot] = Math.max(0, state.seonik.history[t.date][slot] - 60)
+          console.log(`👦 Seonik из задач: -60 мин (${slot})`)
+        }
+      }
+      
+      saveState()
+      renderSchedule()
+    }
   }
 }
 
-function deleteTask(id) {
-  state.schedule.tasks = state.schedule.tasks.filter(t => t.id !== id)
-  saveState()
-  renderSchedule()
+// === ОБНОВЛЁННАЯ ФУНКЦИЯ УДАЛЕНИЯ (РАБОТАЕТ И С SUPABASE) ===
+async function deleteTask(id, isAi) {
+  if (isAi) {
+    // Отменяем задачу в Supabase (меняем статус, а не удаляем физически)
+    const { error } = await supabase
+      .from('tasks')
+      .update({ status: 'cancelled' })
+      .eq('id', id)
+    
+    if (error) {
+      console.error('❌ Ошибка отмены задачи в Supabase:', error.message)
+    } else {
+      renderSchedule()
+    }
+  } else {
+    // Локальное удаление
+    state.schedule.tasks = state.schedule.tasks.filter(t => t.id !== id)
+    saveState()
+    renderSchedule()
+  }
 }
