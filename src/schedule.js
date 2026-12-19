@@ -6,6 +6,7 @@
 //  ИНТЕГРАЦИЯ: Подгружает задачи из Supabase, созданные AI-агентом.
 // ============================================================
 
+import { addNewYearTasksToSupabase } from './utils/seedNewYearTasks.js'
 import { state, saveState, dateKey, addDays } from './state.js'
 import { supabase } from './services/supabase.js' // <-- ПРОВЕРЬТЕ ЭТОТ ПУТЬ!
 import './schedule.css'
@@ -84,35 +85,30 @@ async function getAiTasksForDate(key) {
       .from('tasks')
       .select('*')
       .in('status', ['pending', 'in_progress'])
-      .order('created_at', { ascending: true });
+      .order('scheduled_date', { ascending: true }); // Сортируем по запланированной дате
 
     if (error) {
       console.error('❌ Ошибка Supabase:', error.message);
       return [];
     }
 
-    console.log('📥 Получено задач:', data?.length || 0);
+    console.log('📥 Всего получено активных задач:', data?.length || 0);
 
-    // Фильтруем задачи по дате СОЗДАНИЯ (created_at), а не по дедлайну
-    // Это логичнее: задача "Утвердить публикацию" должна быть видна в день появления
+    // Фильтруем задачи по ЗАПЛАНИРОВАННОЙ дате (scheduled_date)
     const filteredTasks = (data || []).filter(task => {
-      // Берём created_at (когда задача была создана)
-      const createdDate = new Date(task.created_at);
-      const createdDayKey = dateKey(createdDate);
+      // Если у задачи есть scheduled_date, используем её. 
+      // Если нет (старые задачи), используем дату создания (created_at) как запасной вариант.
+      const taskDateKey = task.scheduled_date || dateKey(new Date(task.created_at));
       
-      const matchesDate = createdDayKey === key;
+      const matchesDate = taskDateKey === key;
       const matchesStatus = ['pending', 'in_progress'].includes(task.status);
-      
-      console.log(`🔍 Задача "${task.title.slice(0, 40)}...":`);
-      console.log(`   Создана: ${createdDayKey}, запрошено: ${key}, совпадает: ${matchesDate}`);
-      console.log(`   Статус: ${task.status}, разрешён: ${matchesStatus}`);
       
       return matchesDate && matchesStatus;
     }).map(task => ({
       id: task.id,
       title: task.title,
-      // Показываем время создания задачи в локальном формате
-      time: task.created_at ? new Date(task.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '',
+      // Если есть scheduled_date, показываем её, иначе время создания
+      time: task.scheduled_date ? '09:00' : (task.created_at ? new Date(task.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''),
       done: false,
       date: key,
       isSeonik: false,
@@ -120,7 +116,7 @@ async function getAiTasksForDate(key) {
       sourceUrl: task.source_url
     }));
 
-    console.log('✅ После фильтрации осталось задач:', filteredTasks.length);
+    console.log('✅ После фильтрации на дату', key, 'осталось задач:', filteredTasks.length);
     return filteredTasks;
 
   } catch (err) {
@@ -165,6 +161,11 @@ export async function renderSchedule() {
           </div>
         </div>
         <div class="sc-mode">
+          <!-- ДОБАВЛЕНО: Кнопка для разового запуска загрузки задач -->
+          <button class="sc-btn new-year-seed-btn" id="scSeedNewYear" title="Загрузить план подготовки к Новому году" style="margin-right: 8px; font-size: 0.85em; padding: 4px 8px;">
+            🎄 План на НГ
+          </button>
+          
           <button class="sc-mode-btn ${mode === 'list' ? 'active' : ''}" data-mode="list">Список</button>
           <button class="sc-mode-btn ${mode === 'time' ? 'active' : ''}" data-mode="time">По времени</button>
         </div>
@@ -255,6 +256,29 @@ export async function renderSchedule() {
     saveState()
     renderSchedule()
   }))
+
+  
+  // === ДОБАВЛЕНО: Обработчик для кнопки загрузки новогодних задач ===
+  const seedBtn = root.querySelector('#scSeedNewYear')
+  if (seedBtn) {
+    seedBtn.addEventListener('click', async () => {
+      seedBtn.disabled = true
+      seedBtn.textContent = '⏳ Загрузка...'
+      
+      const result = await addNewYearTasksToSupabase()
+      
+      if (result.success) {
+        alert(`✅ Отлично! В базу добавлено ${result.data.length} задач.\n\nПереключите дни в календаре (стрелками), чтобы увидеть их в списке (19–30 декабря)!`)
+        renderSchedule() // Обновляем интерфейс
+      } else {
+        console.error('Ошибка при загрузке:', result.error)
+        alert('❌ Что-то пошло не так. Проверьте консоль разработчика (F12).')
+      }
+      
+      seedBtn.disabled = false
+      seedBtn.textContent = '🎄 План на НГ'
+    })
+  }
 
   // Навигация по дням
   els.prev.addEventListener('click', () => {
