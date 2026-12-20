@@ -79,35 +79,25 @@ async function getAiTasksForDate(key) {
   console.log('🔍 [getAiTasksForDate] Запрошенная дата:', key);
   
   try {
-    console.log('📡 Отправляю запрос в Supabase...');
-    
     const { data, error } = await supabase
       .from('tasks')
       .select('*')
       .in('status', ['pending', 'in_progress'])
-      .order('scheduled_date', { ascending: true }); // Сортируем по запланированной дате
+      .order('scheduled_date', { ascending: true });
 
     if (error) {
       console.error('❌ Ошибка Supabase:', error.message);
       return [];
     }
 
-    console.log('📥 Всего получено активных задач:', data?.length || 0);
-
-    // Фильтруем задачи по ЗАПЛАНИРОВАННОЙ дате (scheduled_date)
     const filteredTasks = (data || []).filter(task => {
-      // Если у задачи есть scheduled_date, используем её. 
-      // Если нет (старые задачи), используем дату создания (created_at) как запасной вариант.
       const taskDateKey = task.scheduled_date || dateKey(new Date(task.created_at));
-      
       const matchesDate = taskDateKey === key;
       const matchesStatus = ['pending', 'in_progress'].includes(task.status);
-      
       return matchesDate && matchesStatus;
     }).map(task => ({
       id: task.id,
       title: task.title,
-      // Если есть scheduled_date, показываем её, иначе время создания
       time: task.scheduled_date ? '09:00' : (task.created_at ? new Date(task.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''),
       done: false,
       date: key,
@@ -116,13 +106,52 @@ async function getAiTasksForDate(key) {
       sourceUrl: task.source_url
     }));
 
-    console.log('✅ После фильтрации на дату', key, 'осталось задач:', filteredTasks.length);
     return filteredTasks;
-
   } catch (err) {
     console.error('💥 Критическая ошибка в getAiTasksForDate:', err);
     return [];
   }
+}
+
+// === 2.1 ПОЛУЧЕНИЕ ВЫПОЛНЕННЫХ ЗАДАЧ ИЗ SUPABASE (ЗА ВЕСЬ ПЕРИОД) ===
+async function getCompletedAiTasks() {
+  console.log('🔍 [getCompletedAiTasks] Загружаем историю выполненных задач...');
+  
+  try {
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .eq('status', 'done')
+      .order('completed_at', { ascending: false }); // Сначала самые свежие
+
+    if (error) {
+      console.error('❌ Ошибка Supabase при загрузке выполненных задач:', error.message);
+      return [];
+    }
+
+    return (data || []).map(task => ({
+      id: task.id,
+      title: task.title,
+      // Показываем дату выполнения или планирования
+      time: task.completed_at ? new Date(task.completed_at).toLocaleDateString('ru-RU') : (task.scheduled_date || ''),
+      done: true,
+      date: task.scheduled_date || dateKey(new Date(task.created_at)),
+      isSeonik: false,
+      isAi: true,
+      completed_at: task.completed_at
+    }));
+  } catch (err) {
+    console.error('💥 Критическая ошибка в getCompletedAiTasks:', err);
+    return [];
+  }
+}
+
+// === 2.2 ПОЛУЧЕНИЕ ЛОКАЛЬНЫХ ВЫПОЛНЕННЫХ ЗАДАЧ ===
+function getLocalCompletedTasks() {
+  return (state.schedule.tasks || []).filter(t => t.done).map(t => ({
+    ...t,
+    isAi: false
+  }));
 }
 
 // === 3. ОСНОВНОЙ РЕНДЕР (ТЕПЕРЬ ASYNC) ===
@@ -133,21 +162,36 @@ export async function renderSchedule() {
   const mode = state.schedule.mode || 'time'
   const viewDate = state.schedule.viewDate || todayKey()
 
-  // 1. Получаем локальные задачи
-  const localTasks = getLocalTasksForDate(viewDate)
-  
-  // 2. Получаем задачи из Supabase
-  const aiTasks = await getAiTasksForDate(viewDate)
+  // 1. Проверяем, включен ли режим просмотра выполненных задач
+  const showCompleted = state.schedule.showCompleted || false;
+  let allTasks = [];
 
-  // 3. Объединяем и сортируем по времени
-  const allTasks = [...localTasks, ...aiTasks].sort((a, b) => {
-    const timeA = a.time || '23:59'
-    const timeB = b.time || '23:59'
-    return timeA.localeCompare(timeB)
-  })
+  if (showCompleted) {
+    // РЕЖИМ "ВЫПОЛНЕННЫЕ": собираем все завершённые задачи за весь период
+    const localDone = getLocalCompletedTasks();
+    const aiDone = await getCompletedAiTasks();
+    
+    // Объединяем и сортируем по дате выполнения (сначала новые)
+    allTasks = [...localDone, ...aiDone].sort((a, b) => {
+      const dateA = b.completed_at || b.date;
+      const dateB = a.completed_at || a.date;
+      return dateA.localeCompare(dateB);
+    });
+  } else {
+    // ОБЫЧНЫЙ РЕЖИМ: задачи на выбранный день (viewDate)
+    const localTasks = getLocalTasksForDate(viewDate);
+    const aiTasks = await getAiTasksForDate(viewDate);
+    
+    allTasks = [...localTasks, ...aiTasks].sort((a, b) => {
+      const timeA = a.time || '23:59';
+      const timeB = b.time || '23:59';
+      return timeA.localeCompare(timeB);
+    });
+  }
 
-  const doneCount = allTasks.filter(t => t.done).length
-  const overdue = allTasks.filter(t => !t.done && t.date < todayKey()).length
+  const doneCount = allTasks.filter(t => t.done).length;
+  // В режиме "Выполненные" просроченных задач быть не должно
+  const overdue = showCompleted ? 0 : allTasks.filter(t => !t.done && t.date < todayKey()).length;
 
   // 4. Отрисовываем HTML
   root.innerHTML = `
@@ -161,13 +205,18 @@ export async function renderSchedule() {
           </div>
         </div>
         <div class="sc-mode">
-          <!-- ДОБАВЛЕНО: Кнопка для разового запуска загрузки задач -->
-          <button class="sc-btn new-year-seed-btn" id="scSeedNewYear" title="Загрузить план подготовки к Новому году" style="margin-right: 8px; font-size: 0.85em; padding: 4px 8px;">
-            🎄 План на НГ
+          <!-- Кнопка показа полного плана в модальном окне -->
+          <button class="sc-btn new-year-seed-btn" id="scShowNYPlan" title="Показать весь план подготовки" style="margin-right: 8px; font-size: 0.85em; padding: 4px 8px;">
+            🎄 Весь план
           </button>
           
           <button class="sc-mode-btn ${mode === 'list' ? 'active' : ''}" data-mode="list">Список</button>
           <button class="sc-mode-btn ${mode === 'time' ? 'active' : ''}" data-mode="time">По времени</button>
+          
+          <!-- НОВАЯ КНОПКА: Переключатель просмотра выполненных задач -->
+          <button class="sc-mode-btn ${state.schedule.showCompleted ? 'active' : ''}" id="scToggleCompleted" style="margin-left: 8px;">
+            ✅ Выполненные
+          </button>
         </div>
       </div>
 
@@ -209,14 +258,30 @@ export async function renderSchedule() {
               ${!t.isSeonik ? `<button class="sc-del" data-del="${t.id}" title="Удалить/Отменить">×</button>` : '<span class="sc-seonik-badge">👦</span>'}
             </div>
           </li>
+          <!-- Модалка переноса задачи (ваша существующая) -->
+          <div class="sc-modal" id="scMoveModal">
+            <!-- ... ваш существующий код модалки переноса ... -->
+          </div>
+
+          <!-- НОВАЯ МОДАЛКА: Полный план подготовки к Новому году -->
+          <div class="sc-modal" id="scNYModal">
+            <div class="sc-modal-card" style="max-width: 500px; max-height: 80vh; overflow-y: auto;">
+              <div class="sc-modal-title">🎄 Полный план подготовки к Новому году</div>
+              <div id="scNYModalContent" style="text-align: left; margin: 16px 0; font-size: 0.9em;">
+                ⏳ Загрузка плана...
+              </div>
+              <button class="sc-btn" id="scNYModalClose" style="width: 100%;">Закрыть</button>
+            </div>
+          </div>
         `).join('') : '<li class="sc-empty">Пока пусто. Добавь первую задачу кнопкой «＋».</li>'}
       </ul>
 
+      ${!showCompleted ? `
       <div class="sc-add">
         ${mode === 'time' ? '<input class="sc-input sc-time-input" id="scTime" placeholder="14:00" type="time">' : ''}
         <input class="sc-input sc-title-input" id="scTitle" placeholder="Название задачи…" maxlength="100">
         <button class="sc-btn primary" id="scAdd">＋</button>
-      </div>
+      </div>` : '<div class="sc-sub" style="text-align:center; padding: 10px; color: #666;">Это архив выполненных задач. Чтобы добавить новую, выключите этот режим.</div>'}
     </section>
 
     <!-- Модалка переноса задачи -->
@@ -257,7 +322,90 @@ export async function renderSchedule() {
     renderSchedule()
   }))
 
+    // === ОБРАБОТЧИК: Переключение режима "Выполненные" ===
+  const toggleCompletedBtn = root.querySelector('#scToggleCompleted');
+  if (toggleCompletedBtn) {
+    toggleCompletedBtn.addEventListener('click', () => {
+      state.schedule.showCompleted = !state.schedule.showCompleted;
+      saveState();
+      renderSchedule(); // Перерисовываем интерфейс
+    });
+  }
+
+  // === ОБРАБОТЧИК: Показ полного плана Нового года ===
+  const showNYPlanBtn = root.querySelector('#scShowNYPlan');
+  if (showNYPlanBtn) {
+    showNYPlanBtn.addEventListener('click', async () => {
+      const modal = root.querySelector('#scNYModal');
+      const content = root.querySelector('#scNYModalContent');
+      
+      modal.classList.add('show');
+      content.innerHTML = '⏳ Загрузка плана...';
+
+      // Запрашиваем все задачи с 19 по 31 декабря 2026 года
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('*')
+        .gte('scheduled_date', '2026-12-19')
+        .lte('scheduled_date', '2026-12-31')
+        .order('scheduled_date', { ascending: true });
+
+      if (error || !data) {
+        content.innerHTML = '❌ Ошибка загрузки плана. Проверьте консоль.';
+        console.error(error);
+        return;
+      }
+
+      if (data.length === 0) {
+        content.innerHTML = '<div style="text-align:center; padding: 20px;">Задач пока нет.<br>Нажмите кнопку ниже, чтобы сгенерировать план.</div><button class="sc-btn primary" id="scGenerateNY" style="width:100%; margin-top:10px;">🎄 Сгенерировать план</button>';
+        
+        // Если план пуст, даём возможность его создать
+        const genBtn = root.querySelector('#scGenerateNY');
+        if (genBtn) {
+          genBtn.addEventListener('click', async () => {
+             // Импортируйте и вызовите вашу функцию addNewYearTasksToSupabase здесь, 
+             // либо просто перезагрузите страницу после ручного добавления
+             alert('Пожалуйста, используйте функцию добавления из utils, или обновите этот блок.');
+          });
+        }
+      } else {
+        // Формируем красивый список
+        const html = data.map(t => `
+          <div style="padding: 10px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: flex-start;">
+            <div style="flex: 1;">
+              <div style="font-weight: bold; font-size: 0.85em; color: #888; margin-bottom: 4px;">
+                📅 ${new Date(t.scheduled_date + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
+              </div>
+              <div style="font-weight: 600; font-size: 0.95em;">${esc(t.title)}</div>
+              ${t.description ? `<div style="font-size: 0.85em; color: #666; margin-top: 4px; line-height: 1.4;">${esc(t.description)}</div>` : ''}
+            </div>
+            <span style="font-size: 1.2em; margin-left: 10px; flex-shrink: 0;" title="${t.status === 'done' ? 'Выполнено' : 'В ожидании'}">
+              ${t.status === 'done' ? '✅' : '⏳'}
+            </span>
+          </div>
+        `).join('');
+        
+        content.innerHTML = html;
+      }
+    });
+  }
+
+  // === ОБРАБОТЧИК: Закрытие модалки плана ===
+  const closeNYModalBtn = root.querySelector('#scNYModalClose');
+  if (closeNYModalBtn) {
+    closeNYModalBtn.addEventListener('click', () => {
+      root.querySelector('#scNYModal').classList.remove('show');
+    });
+  }
   
+  // Закрытие по клику вне модалки
+  const nyModal = root.querySelector('#scNYModal');
+  if (nyModal) {
+    nyModal.addEventListener('click', e => {
+      if (e.target.id === 'scNYModal') nyModal.classList.remove('show');
+    });
+  }
+
   // === ДОБАВЛЕНО: Обработчик для кнопки загрузки новогодних задач ===
   const seedBtn = root.querySelector('#scSeedNewYear')
   if (seedBtn) {
