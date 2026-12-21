@@ -21,7 +21,7 @@ dist-ssr
 *.ntvs*
 *.njsproj
 *.sln
-*.sw?
+
 
 # Секреты Vite (в корне проекта)
 .env
@@ -47,5 +47,4 @@ ENV/
 # --- IDE ---
 .vscode/
 .idea/
-*.swp
 *.swo
