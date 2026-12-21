@@ -22,7 +22,7 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           // Явно указываем путь к sw.js с учётом базового пути GitHub Pages
-          navigator.serviceWorker.register('/lifeCRM/public/sw.js', {
+          navigator.serviceWorker.register('/lifeCRM/sw.js', {
             scope: '/lifeCRM/'
           }).then(registration => {
             console.log('✅ Service Worker успешно зарегистрирован:', registration.scope);
