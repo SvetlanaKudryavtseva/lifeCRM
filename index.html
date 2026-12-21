@@ -13,9 +13,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet" />
+    <link rel="manifest" href="/lifeCRM/manifest.webmanifest">
   </head>
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          // Явно указываем путь к sw.js с учётом базового пути GitHub Pages
+          navigator.serviceWorker.register('/lifeCRM/sw.js', {
+            scope: '/lifeCRM/'
+          }).then(registration => {
+            console.log('✅ Service Worker успешно зарегистрирован:', registration.scope);
+          }).catch(error => {
+            console.log('❌ Ошибка регистрации Service Worker:', error);
+          });
+        });
+      }
+    </script>
   </body>
 </html>
