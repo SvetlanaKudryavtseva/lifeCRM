@@ -42,7 +42,7 @@ self.addEventListener('fetch', e => {
     )
     return
   }
-
+  
   e.respondWith(
     caches.match(req).then(cached => {
       const network = fetch(req)
